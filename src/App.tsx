@@ -5,54 +5,312 @@ const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
 const PH:any={lobby:"Sala de espera",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
 
+
 export function Admin(){
-  const [c,setC]=useState(qc()); const s=useGame(c); const {g,t=[],p=[],r=[],b}=s;
-  const [qs,setQs]=useState<any[]>([]); const [ans,setAns]=useState<any[]>([]);
+  const [c,setC]=useState(qc());
+  const {g,t=[],p=[],r=[],b}=useGame(c);
+  const [qs,setQs]=useState<any[]>([]);
+  const [ans,setAns]=useState<any[]>([]);
   const [f,setF]=useState({text:"",cat:"General",ans:""});
-  const loadQs=async()=>setQs((await sb.from("questions").select("*").order("category")).data||[]);
+
+  const loadQs=async()=>{
+    setQs((await sb.from("questions").select("*").order("category")).data||[]);
+  };
+
   useEffect(()=>{loadQs();},[]);
-  useEffect(()=>{ if(g?.question_id) sb.from("answers").select("*").eq("question_id",g.question_id).order("rank").then(x=>setAns(x.data||[])); else setAns([]);},[g?.question_id]);
-  const create=async()=>{const {data,error}=await sb.rpc("create_game"); if(error) return alert(error.message);
-    history.replaceState(0,"","?c="+data.code); setC(data.code);};
+
+  useEffect(()=>{
+    if(g?.question_id){
+      sb.from("answers").select("*").eq("question_id",g.question_id).order("rank")
+        .then(x=>setAns(x.data||[]));
+    }else setAns([]);
+  },[g?.question_id]);
+
+  const create=async()=>{
+    const {data,error}=await sb.rpc("create_game");
+    if(error)return alert(error.message);
+    history.replaceState(0,"","?c="+data.code);
+    setC(data.code);
+  };
+
   const save=async()=>{
-    const lines=f.ans.split("\n").map(l=>l.split("|")).filter(l=>l[0]&&+l[1]>=0).sort((a,b)=>+b[1]-+a[1]);
-    if(!f.text||!lines.length) return alert("Escribe la pregunta y respuestas con formato: respuesta|puntos");
-    const {data,error}=await sb.from("questions").insert({text:f.text,category:f.cat}).select().single(); if(error) return alert(error.message);
-    await sb.from("answers").insert(lines.map((l,i)=>({question_id:data.id,text:l[0].trim(),points:+l[1],rank:i+1})));
-    setF({...f,text:"",ans:""}); loadQs();};
-  const toggle=async(q:any)=>{await sb.from("questions").update({active:!q.active}).eq("id",q.id);loadQs();};
-  const del=async(q:any)=>{if(confirm("¿Eliminar?")){await sb.from("questions").delete().eq("id",q.id);loadQs();}};
-  const link=(k:string)=>`${location.origin}${import.meta.env.BASE_URL}${k}?c=${c}`;
-  const nm=(i:number)=>t[i-1]?.name; const who=(id:string)=>p.find((x:any)=>x.id===id)?.name;
-  return <div className="w"><h1>🍍 100 Piñas Dijeron — Admin</h1>
-  {!g?<button onClick={create}>Crear partida</button>:<>
-  <div className="card row"><div><h2>Código: {g.code}</h2><div>Jugadores: <a href={link("play")}>{link("play")}</a></div>
-    <div>Tablero (TV): <a href={link("board")} target="_blank">{link("board")}</a></div></div>
-    <div><QRCodeSVG value={link("play")} size={130}/></div></div>
-  <div className="card"><b>{PH[g.phase]}</b> · estado: {g.status} · ronda {g.round_no} · strikes {g.strikes} · puntos de ronda {g.round_points}
-    {g.phase!=="lobby"&&<> · turno: {g.active_team?nm(g.active_team):"—"} / {who(g.current_player)||"—"}</>}
-    {b&&<div>🔔 Último timbre: <b>{who(b.player_id)}</b></div>}
-    <div><button className="y" onClick={()=>rpc("set_status",{g:g.id,s:g.status==="paused"?"playing":"paused"})}>{g.status==="paused"?"Reanudar":"Pausar"}</button></div></div>
-  <div className="row">{t.map((x:any)=><div className="card" key={x.idx}>
-    <input defaultValue={x.name} onBlur={e=>rpc("rename_team",{g:g.id,t:x.idx,n:e.target.value})}/>
-    <h2>{x.score} pts</h2>
-    <button onClick={()=>rpc("adjust_score",{g:g.id,t:x.idx,d:-10})}>-10</button><button onClick={()=>rpc("adjust_score",{g:g.id,t:x.idx,d:10})}>+10</button>
-    <button className="y" disabled={g.phase==="lobby"} onClick={()=>rpc("set_turn",{g:g.id,t:x.idx})}>Dar turno</button>
-    {p.filter((y:any)=>y.team_idx===x.idx).map((y:any)=><div key={y.id}>{y.turn_order+1}. {y.name}{y.connected?"":" (off)"}
-      <button onClick={()=>rpc("set_team",{p:y.id,t:3-x.idx})}>↔</button></div>)}</div>)}</div>
-  {g.phase==="lobby"?<div className="card"><h2>Conectados ({p.length})</h2>{p.map((y:any)=><span key={y.id}> {y.name} ·</span>)}
-    <div><button disabled={p.length<2} onClick={()=>rpc("start_game",{g:g.id})}>Iniciar partida</button></div></div>:
-  <div className="card"><h2>{g.question_text||"Elige una pregunta"}</h2>
-    {ans.map(a=><div key={a.id}><button disabled={r.some((x:any)=>x.answer_id===a.id)||!["play","steal"].includes(g.phase)}
-      onClick={()=>rpc("mark",{g:g.id,a:a.id})}>✔ {a.rank}. {a.text} ({a.points})</button></div>)}
-    <button className="p" disabled={!["play","steal"].includes(g.phase)} onClick={()=>rpc("mark",{g:g.id,a:null})}>✘ Incorrecta</button></div>}
-  <div className="card"><h2>Preguntas</h2>{qs.map(q=><div key={q.id}>[{q.category}] {q.text}
-    <button disabled={!q.active||g.status==="finished"||g.phase==="lobby"&&false} onClick={()=>rpc("start_round",{g:g.id,q:q.id})}>Usar</button>
-    <button className="y" onClick={()=>toggle(q)}>{q.active?"Desactivar":"Activar"}</button><button className="p" onClick={()=>del(q)}>🗑</button></div>)}</div></>}
-  <div className="card"><h2>Nueva pregunta</h2><input placeholder="Pregunta" value={f.text} onChange={e=>setF({...f,text:e.target.value})}/>
-    <input placeholder="Categoría" value={f.cat} onChange={e=>setF({...f,cat:e.target.value})}/>
-    <textarea rows={6} placeholder={"Una por línea: respuesta|puntos\nTacos|42\nPizza|25"} value={f.ans} onChange={e=>setF({...f,ans:e.target.value})}/>
-    <button onClick={save}>Guardar</button></div></div>;}
+    const lines=f.ans.split("\n").map(l=>l.split("|"))
+      .filter(l=>l[0]?.trim()&&Number(l[1])>=0)
+      .sort((a,b)=>+b[1]-+a[1]);
+
+    if(!f.text.trim()||!lines.length)
+      return alert("Escribe la pregunta y respuestas con formato: respuesta|puntos");
+
+    const {data,error}=await sb.from("questions")
+      .insert({text:f.text,category:f.cat}).select().single();
+
+    if(error)return alert(error.message);
+
+    const {error:answerError}=await sb.from("answers").insert(
+      lines.map((l,i)=>({
+        question_id:data.id,
+        text:l[0].trim(),
+        points:+l[1],
+        rank:i+1
+      }))
+    );
+
+    if(answerError)return alert(answerError.message);
+
+    setF({...f,text:"",ans:""});
+    loadQs();
+    alert("¡Pregunta guardada!");
+  };
+
+  const toggle=async(q:any)=>{
+    await sb.from("questions").update({active:!q.active}).eq("id",q.id);
+    loadQs();
+  };
+
+  const del=async(q:any)=>{
+    if(confirm("¿Eliminar esta pregunta?")){
+      await sb.from("questions").delete().eq("id",q.id);
+      loadQs();
+    }
+  };
+
+  const link=(k:string)=>
+    `${location.origin}${import.meta.env.BASE_URL}${k}?c=${c}`;
+
+  const nm=(i:number)=>t[i-1]?.name;
+  const who=(id:string)=>p.find((x:any)=>x.id===id)?.name;
+
+  return <div className="admin">
+    <style>{`
+      .admin{
+        min-height:100vh;
+        padding:24px;
+        color:#f5f0df;
+        background:radial-gradient(ellipse at top,#183d70 0%,#09172d 55%,#050c19 100%);
+        font-family:Arial,sans-serif;
+        box-sizing:border-box;
+      }
+      .admin *{box-sizing:border-box}
+      .admin .admin-wrap{max-width:1150px;margin:auto}
+      .admin .admin-header{
+        display:flex;justify-content:space-between;align-items:center;
+        flex-wrap:wrap;gap:16px;margin-bottom:28px;
+      }
+      .admin .admin-brand{font-size:clamp(22px,4vw,34px);font-weight:1000;color:#f4c95d}
+      .admin .admin-sub{color:#a9bdd8;font-size:13px;margin-top:6px}
+      .admin .admin-card{
+        background:linear-gradient(145deg,rgba(28,55,91,.96),rgba(13,29,53,.98));
+        border:1px solid rgba(244,201,93,.25);
+        border-radius:18px;padding:22px;margin-bottom:18px;
+        box-shadow:0 12px 30px #0003;
+        min-width:0;
+      }
+      .admin h2{color:#f4c95d;margin:0 0 16px;font-size:21px}
+      .admin h3{color:#fff;margin:8px 0}
+      .admin .admin-grid{
+        display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));
+        gap:16px;margin-bottom:18px;
+      }
+      .admin .admin-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+      .admin .admin-button{
+        border:0;border-radius:10px;padding:12px 17px;margin:5px 5px 5px 0;
+        background:#244e7e;color:white;font-weight:800;cursor:pointer;
+        transition:transform .15s,filter .15s;font-size:14px;
+      }
+      .admin .admin-button:hover{filter:brightness(1.2);transform:translateY(-1px)}
+      .admin .admin-button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+      .admin .gold{background:linear-gradient(135deg,#f5d779,#c18b29);color:#18243a}
+      .admin .red{background:#a83c4b}
+      .admin .green{background:#247c62}
+      .admin input,.admin textarea{
+        width:100%;padding:13px 14px;border-radius:10px;
+        border:1px solid #526987;background:#091a31;color:white;
+        margin:6px 0 12px;font:inherit;outline:none;
+      }
+      .admin input:focus,.admin textarea:focus{border-color:#f4c95d}
+      .admin label{font-size:13px;color:#b9c9dd;font-weight:700}
+      .admin .muted{color:#a9bdd8;font-size:13px}
+      .admin .room-code{font-size:clamp(30px,6vw,48px);font-weight:1000;color:#f4c95d;letter-spacing:5px}
+      .admin .qr-box{background:white;padding:12px;border-radius:14px;display:inline-flex}
+      .admin .admin-link{display:block;color:#b9d9ff;overflow-wrap:anywhere;font-size:13px;margin:8px 0}
+      .admin .stat{
+        background:#0a1c34;border:1px solid #345273;border-radius:12px;
+        padding:14px;flex:1;min-width:110px;
+      }
+      .admin .stat strong{display:block;color:#f4c95d;font-size:23px;margin-top:5px}
+      .admin .team-score{font-size:34px;color:#f4c95d;font-weight:1000}
+      .admin .player-line{
+        display:flex;justify-content:space-between;align-items:center;gap:8px;
+        border-bottom:1px solid #ffffff18;padding:9px 0;
+      }
+      .admin .answer-button{width:100%;text-align:left;margin:5px 0;padding:15px}
+      .admin .question-line{
+        display:flex;align-items:center;justify-content:space-between;gap:10px;
+        flex-wrap:wrap;border-bottom:1px solid #ffffff18;padding:12px 0;
+      }
+      .admin .pill{
+        display:inline-block;background:#203f62;color:#f4d783;
+        border-radius:30px;padding:5px 10px;font-size:12px;font-weight:800;
+      }
+      @media(max-width:600px){
+        .admin{padding:14px}
+        .admin .admin-card{padding:16px}
+        .admin .admin-header{align-items:flex-start}
+        .admin .admin-row{align-items:flex-start}
+        .admin .admin-button{padding:12px;font-size:13px}
+        .admin .qr-box{margin:auto}
+      }
+    `}</style>
+
+    <div className="admin-wrap">
+      <header className="admin-header">
+        <div>
+          <div className="admin-brand">🍍 100 PIÑAS DIJERON</div>
+          <div className="admin-sub">CENTRO DE CONTROL · ADMINISTRACIÓN</div>
+        </div>
+        <span className="pill">PANEL DEL PRESENTADOR</span>
+      </header>
+
+      {!g?
+        <section className="admin-card" style={{textAlign:"center",padding:"55px 20px"}}>
+          <div style={{fontSize:65}}>🎤</div>
+          <h2>¡Que comience el juego!</h2>
+          <p className="muted">Crea una sala para que los participantes puedan unirse.</p>
+          <button className="admin-button gold" style={{fontSize:18,padding:"17px 35px"}} onClick={create}>
+            🍍 Crear nueva partida
+          </button>
+        </section>
+      :
+      <>
+        <section className="admin-card">
+          <div className="admin-row">
+            <div>
+              <div className="muted">CÓDIGO DE LA SALA</div>
+              <div className="room-code">{g.code}</div>
+              <div className="muted">Comparte este código con los participantes</div>
+            </div>
+            <div className="qr-box">
+              <QRCodeSVG value={link("play")} size={130}/>
+            </div>
+          </div>
+          <div style={{marginTop:18}}>
+            <b>📱 Acceso de jugadores</b>
+            <a className="admin-link" href={link("play")} target="_blank">{link("play")}</a>
+            <button className="admin-button" onClick={()=>navigator.clipboard.writeText(link("play"))}>Copiar enlace</button>
+            <b style={{display:"block",marginTop:12}}>📺 Pantalla de TV</b>
+            <a className="admin-link" href={link("board")} target="_blank">{link("board")}</a>
+            <button className="admin-button" onClick={()=>window.open(link("board"),"_blank")}>Abrir tablero</button>
+          </div>
+        </section>
+
+        <section className="admin-card">
+          <div className="admin-row">
+            <h2>🎮 Estado de la partida</h2>
+            <span className="pill">{PH[g.phase]}</span>
+          </div>
+          <div className="admin-grid">
+            <div className="stat"><span className="muted">Estado</span><strong style={{fontSize:18}}>{g.status==="paused"?"Pausada":g.status==="finished"?"Finalizada":"En juego"}</strong></div>
+            <div className="stat"><span className="muted">Ronda</span><strong>{g.round_no}</strong></div>
+            <div className="stat"><span className="muted">Strikes</span><strong>{g.strikes} ✘</strong></div>
+            <div className="stat"><span className="muted">Puntos de ronda</span><strong>{g.round_points}</strong></div>
+          </div>
+          {g.phase!=="lobby"&&<p>🎯 Turno: <b>{g.active_team?nm(g.active_team):"—"}</b> · {who(g.current_player)||"—"}</p>}
+          {b&&<p>🔔 Último timbre: <b>{who(b.player_id)||"Jugador"}</b></p>}
+          <button className="admin-button gold" onClick={()=>rpc("set_status",{g:g.id,s:g.status==="paused"?"playing":"paused"})}>
+            {g.status==="paused"?"▶ Reanudar partida":"⏸ Pausar partida"}
+          </button>
+        </section>
+
+        <h2>🏆 Equipos y puntuaciones</h2>
+        <div className="admin-grid">
+          {t.map((x:any)=><section className="admin-card" key={x.idx}>
+            <span className="pill">EQUIPO {x.idx}</span>
+            <input aria-label={"Nombre del equipo "+x.idx} defaultValue={x.name}
+              onBlur={e=>rpc("rename_team",{g:g.id,t:x.idx,n:e.target.value})}/>
+            <div className="team-score">{x.score} <small style={{fontSize:15}}>PTS</small></div>
+            <div>
+              <button className="admin-button red" onClick={()=>rpc("adjust_score",{g:g.id,t:x.idx,d:-10})}>−10</button>
+              <button className="admin-button green" onClick={()=>rpc("adjust_score",{g:g.id,t:x.idx,d:10})}>+10</button>
+            </div>
+            <button className="admin-button gold" disabled={g.phase==="lobby"} onClick={()=>rpc("set_turn",{g:g.id,t:x.idx})}>Dar turno</button>
+            <h3>Participantes</h3>
+            {p.filter((y:any)=>y.team_idx===x.idx).map((y:any)=>
+              <div className="player-line" key={y.id}>
+                <span>{y.turn_order+1}. {y.name} {y.connected?"🟢":"⚪"}</span>
+                <button className="admin-button" onClick={()=>rpc("set_team",{p:y.id,t:3-x.idx})}>↔ Cambiar</button>
+              </div>
+            )}
+          </section>)}
+        </div>
+
+        {g.phase==="lobby"?
+          <section className="admin-card">
+            <h2>👥 Sala de espera</h2>
+            <p className="muted">Participantes conectados: {p.length}</p>
+            {p.map((y:any)=><span className="pill" key={y.id} style={{margin:4}}>{y.name}</span>)}
+            <div style={{marginTop:18}}>
+              <button className="admin-button gold" disabled={p.length<2} onClick={()=>rpc("start_game",{g:g.id})}>
+                🚀 Iniciar partida
+              </button>
+              {p.length<2&&<p className="muted">Se necesitan al menos 2 jugadores.</p>}
+            </div>
+          </section>
+        :
+          <section className="admin-card">
+            <h2>🎯 {g.question_text||"Elige una pregunta"}</h2>
+            <p className="muted">Selecciona una respuesta cuando el equipo la adivine.</p>
+            {ans.map((a:any)=>
+              <button className="admin-button answer-button" key={a.id}
+                disabled={r.some((x:any)=>x.answer_id===a.id)||!["play","steal"].includes(g.phase)}
+                onClick={()=>rpc("mark",{g:g.id,a:a.id})}>
+                ✔ {a.rank}. {a.text} <span style={{float:"right",color:"#f4c95d"}}>{a.points} pts</span>
+                {r.some((x:any)=>x.answer_id===a.id)?" · REVELADA":""}
+              </button>
+            )}
+            <button className="admin-button red" disabled={!["play","steal"].includes(g.phase)}
+              onClick={()=>rpc("mark",{g:g.id,a:null})}>✘ Respuesta incorrecta</button>
+          </section>
+        }
+
+        <section className="admin-card">
+          <h2>📚 Banco de preguntas</h2>
+          <p className="muted">{qs.length} preguntas registradas</p>
+          {qs.map(q=>
+            <div className="question-line" key={q.id}>
+              <div style={{flex:"1 1 200px"}}>
+                <span className="pill">{q.category}</span>
+                <div style={{marginTop:7}}>{q.text}</div>
+                <span className="muted">{q.active?"Activa":"Desactivada"}</span>
+              </div>
+              <div>
+                <button className="admin-button gold" disabled={!q.active||g.status==="finished"}
+                  onClick={()=>rpc("start_round",{g:g.id,q:q.id})}>Usar</button>
+                <button className="admin-button" onClick={()=>toggle(q)}>{q.active?"Desactivar":"Activar"}</button>
+                <button className="admin-button red" onClick={()=>del(q)}>🗑</button>
+              </div>
+            </div>
+          )}
+        </section>
+      </>
+      }
+
+      <section className="admin-card">
+        <h2>➕ Crear nueva pregunta</h2>
+        <label>Pregunta</label>
+        <input placeholder="Ej. ¿Cuál es la comida favorita de México?" value={f.text}
+          onChange={e=>setF({...f,text:e.target.value})}/>
+        <label>Categoría</label>
+        <input placeholder="Ej. Cultura general" value={f.cat}
+          onChange={e=>setF({...f,cat:e.target.value})}/>
+        <label>Respuestas y puntos</label>
+        <textarea rows={7} placeholder={"Una respuesta por línea: respuesta|puntos\nTacos|42\nPizza|25\nHamburguesa|18"}
+          value={f.ans} onChange={e=>setF({...f,ans:e.target.value})}/>
+        <p className="muted">Las respuestas se ordenan automáticamente de mayor a menor puntuación.</p>
+        <button className="admin-button gold" onClick={save}>💾 Guardar pregunta</button>
+      </section>
+    </div>
+  </div>;
+}
 
 
 export function Play({uid}:{uid:string}){

@@ -22,7 +22,7 @@ export function Admin(){
     setF({...f,text:"",ans:""}); loadQs();};
   const toggle=async(q:any)=>{await sb.from("questions").update({active:!q.active}).eq("id",q.id);loadQs();};
   const del=async(q:any)=>{if(confirm("¿Eliminar?")){await sb.from("questions").delete().eq("id",q.id);loadQs();}};
-  const link=(k:string)=>`${location.origin}/${k}?c=${c}`;
+  const link=(k:string)=>`${location.origin}${import.meta.env.BASE_URL}${k}?c=${c}`;
   const nm=(i:number)=>t[i-1]?.name; const who=(id:string)=>p.find((x:any)=>x.id===id)?.name;
   return <div className="w"><h1>🍍 100 Piñas Dijeron — Admin</h1>
   {!g?<button onClick={create}>Crear partida</button>:<>

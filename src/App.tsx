@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {QRCodeSVG} from "qrcode.react";
 import {sb,useGame} from "./supa";
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
@@ -593,13 +593,123 @@ export function Play({uid}:{uid:string}){
 
 
 export function Board(){
-  const {g,t=[],r=[]}=useGame(qc());
+  const {g,t=[],p=[],r=[],b}=useGame(qc());
+  const [soundOn,setSoundOn]=useState(false);
+  const audioRef=useRef<AudioContext|null>(null);
+  const previousRef=useRef<any>(null);
 
-  const playerUrl = g
-    ? `${location.origin}${import.meta.env.BASE_URL}play?c=${g.code}`
-    : "";
+  const playerUrl=g
+    ?`${location.origin}${import.meta.env.BASE_URL}play?c=${g.code}`
+    :"";
 
-  if(!g) return (
+  const playPattern=(kind:string)=>{
+    const ctx=audioRef.current;
+    if(!ctx||ctx.state!=="running")return;
+
+    const patterns:any={
+      start:[[523,0,.15],[659,.16,.15],[784,.32,.3]],
+      buzz:[[880,0,.12],[1100,.13,.22]],
+      answer:[[523,0,.12],[659,.12,.12],[784,.24,.25]],
+      strike:[[220,0,.25],[165,.28,.35]],
+      steal:[[440,0,.15],[554,.16,.15],[440,.32,.15],[659,.48,.3]],
+      victory:[[523,0,.2],[659,.2,.2],[784,.4,.2],[1046,.6,.5]]
+    };
+
+    (patterns[kind]||[]).forEach(([freq,start,duration]:number[])=>{
+      const oscillator=ctx.createOscillator();
+      const gain=ctx.createGain();
+      oscillator.type="triangle";
+      oscillator.frequency.setValueAtTime(freq,ctx.currentTime+start);
+      gain.gain.setValueAtTime(.0001,ctx.currentTime+start);
+      gain.gain.exponentialRampToValueAtTime(.16,ctx.currentTime+start+.02);
+      gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+start+duration);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(ctx.currentTime+start);
+      oscillator.stop(ctx.currentTime+start+duration+.02);
+    });
+  };
+
+  const enableSound=async()=>{
+    try{
+      if(!audioRef.current){
+        audioRef.current=new AudioContext();
+      }
+      await audioRef.current.resume();
+      setSoundOn(true);
+      playPattern("start");
+    }catch(e){
+      alert("No se pudo activar el sonido en este navegador.");
+    }
+  };
+
+  useEffect(()=>{
+    if(!g)return;
+
+    const current={
+      round:g.round_no,
+      revealed:r.length,
+      strikes:g.strikes,
+      phase:g.phase,
+      buzz:b?.player_id,
+      buzzRound:b?.round_no,
+      duelOpen:g.duel_open,
+      winner:g.winner_team
+    };
+
+    const previous=previousRef.current;
+
+    if(!previous){
+      previousRef.current=current;
+      return;
+    }
+
+    if(soundOn){
+      if(current.round!==previous.round){
+        playPattern("start");
+      }
+
+      if(current.buzz&&
+         current.buzz!==previous.buzz&&
+         current.buzzRound===current.round&&
+         current.phase==="duel"&&
+         !current.duelOpen){
+        playPattern("buzz");
+      }
+
+      if(current.revealed>previous.revealed){
+        playPattern("answer");
+      }
+
+      if(current.strikes>previous.strikes){
+        playPattern("strike");
+      }
+
+      if(current.phase!==previous.phase){
+        if(current.phase==="steal"){
+          playPattern("steal");
+        }
+
+        if(current.phase==="finished"){
+          playPattern("victory");
+        }
+      }
+    }
+
+    previousRef.current=current;
+  },[
+    g?.round_no,
+    g?.phase,
+    g?.strikes,
+    g?.duel_open,
+    g?.winner_team,
+    r.length,
+    b?.player_id,
+    b?.round_no,
+    soundOn
+  ]);
+
+  if(!g)return(
     <div className="tv-screen">
       <h1>🍍 100 PIÑAS DIJERON</h1>
       <h2>Esperando partida...</h2>
@@ -611,9 +721,18 @@ export function Board(){
     (_,i)=>r.find((x:any)=>x.rank===i+1)||{n:i+1}
   );
 
+  const duelPlayer=p.find((x:any)=>x.id===b?.player_id);
+  const duelTeam=t.find((x:any)=>x.idx===duelPlayer?.team_idx);
+
+  const showDuelWinner=
+    g.phase==="duel"&&
+    !g.duel_open&&
+    b?.round_no===g.round_no&&
+    !!duelPlayer;
+
   return <>
     <style>{`
-      .tv-screen {
+      .tv-screen{
         min-height:100vh;
         box-sizing:border-box;
         padding:25px;
@@ -625,36 +744,37 @@ export function Board(){
         flex-direction:column;
         gap:18px;
       }
-      .tv-title {
+      .tv-screen *{box-sizing:border-box}
+      .tv-title{
         margin:0;
         font-size:clamp(2rem,4vw,4rem);
         color:#ffd447;
         font-weight:1000;
         text-shadow:0 4px #9b5410,0 0 25px #ffd44770;
       }
-      .tv-subtitle {
+      .tv-subtitle{
         color:#b9d9ff;
         letter-spacing:6px;
         font-weight:bold;
       }
-      .tv-layout {
+      .tv-layout{
         display:grid;
         grid-template-columns:minmax(0,1fr) 230px;
         gap:20px;
         flex:1;
       }
-      .tv-main {
+      .tv-main{
         display:flex;
         flex-direction:column;
         gap:16px;
         min-width:0;
       }
-      .tv-phase {
+      .tv-phase{
         color:#ffd447;
         font-size:clamp(1.1rem,2vw,1.7rem);
         font-weight:900;
       }
-      .tv-question {
+      .tv-question{
         background:linear-gradient(135deg,#19538c,#102d58);
         border:3px solid #ffd447;
         border-radius:18px;
@@ -663,14 +783,47 @@ export function Board(){
         font-weight:900;
         box-shadow:0 7px #08172e;
       }
-      .tv-answers {
+      .tv-duel-winner{
+        background:linear-gradient(135deg,#ffe98b,#f5b82e);
+        color:#102448;
+        border:4px solid white;
+        border-radius:22px;
+        padding:25px;
+        box-shadow:0 0 35px #ffd44790;
+        animation:duelPop .65s ease-out,duelGlow 1.5s infinite alternate;
+      }
+      .tv-duel-winner h2{
+        margin:0;
+        font-size:clamp(1.5rem,4vw,3rem);
+        font-weight:1000;
+      }
+      .tv-duel-winner .duel-name{
+        margin:12px 0 5px;
+        font-size:clamp(2rem,5vw,4rem);
+        font-weight:1000;
+      }
+      .tv-duel-winner p{
+        margin:7px 0;
+        font-size:clamp(1.1rem,2vw,1.8rem);
+        font-weight:900;
+      }
+      @keyframes duelPop{
+        0%{transform:scale(.5);opacity:0}
+        70%{transform:scale(1.08)}
+        100%{transform:scale(1);opacity:1}
+      }
+      @keyframes duelGlow{
+        from{box-shadow:0 0 15px #ffd44770}
+        to{box-shadow:0 0 40px #ffd447}
+      }
+      .tv-answers{
         display:grid;
         grid-template-columns:1fr 1fr;
         gap:12px;
         flex:1;
         align-content:center;
       }
-      .tv-answer {
+      .tv-answer{
         min-height:65px;
         padding:12px 18px;
         display:flex;
@@ -683,44 +836,50 @@ export function Board(){
         font-size:clamp(1rem,2vw,1.7rem);
         font-weight:900;
         box-shadow:0 4px #08172e;
+        animation:answerIn .35s ease-out;
       }
-      .tv-answer.hidden {
+      .tv-answer.hidden{
         color:#ffd447;
         background:#12345e;
       }
-      .tv-points {
+      .tv-points{
         color:#ffd447;
         font-size:1.3em;
       }
-      .tv-strikes {
+      @keyframes answerIn{
+        from{transform:scale(.85);opacity:0}
+        to{transform:scale(1);opacity:1}
+      }
+      .tv-strikes{
         color:#ff4653;
         font-size:clamp(2rem,4vw,3.5rem);
         font-weight:1000;
         letter-spacing:12px;
         min-height:45px;
+        text-shadow:0 0 15px #ff465380;
       }
-      .tv-scoreboard {
+      .tv-scoreboard{
         display:grid;
         grid-template-columns:repeat(3,minmax(0,1fr));
         gap:12px;
       }
-      .tv-team {
+      .tv-team{
         padding:12px;
         background:linear-gradient(145deg,#fff,#dceaff);
         color:#102448;
         border-radius:14px;
         border-bottom:6px solid #ffd447;
       }
-      .tv-team-name {
+      .tv-team-name{
         font-size:clamp(.85rem,1.5vw,1.3rem);
         font-weight:900;
       }
-      .tv-score {
+      .tv-score{
         color:#123d75;
         font-size:clamp(2rem,4vw,3.5rem);
         font-weight:1000;
       }
-      .tv-qr {
+      .tv-qr{
         background:white;
         color:#122345;
         border:3px solid #ffd447;
@@ -733,29 +892,43 @@ export function Board(){
         gap:12px;
         box-shadow:0 7px #08172e;
       }
-      .tv-qr h3 {
+      .tv-qr h3{
         margin:0;
         color:#123d75;
         font-size:1.2rem;
       }
-      .tv-code {
+      .tv-code{
         font-size:1.8rem;
         font-weight:1000;
         letter-spacing:4px;
         color:#123d75;
         margin:0;
       }
-      .tv-qr p {margin:0;font-weight:bold}
-      .tv-footer {
+      .tv-qr p{margin:0;font-weight:bold}
+      .tv-sound{
+        border:2px solid #ffd447;
+        border-radius:30px;
+        padding:10px 18px;
+        background:#173d68;
+        color:#fff;
+        font-weight:900;
+        font-size:14px;
+        cursor:pointer;
+      }
+      .tv-sound.enabled{
+        background:#216b4c;
+        border-color:#75e4a7;
+      }
+      .tv-footer{
         color:#a9c9ef;
         font-size:.85rem;
         letter-spacing:2px;
       }
-      @media(max-width:760px) {
-        .tv-layout {grid-template-columns:1fr}
-        .tv-answers {grid-template-columns:1fr}
-        .tv-qr {flex-direction:row;flex-wrap:wrap}
-        .tv-scoreboard {grid-template-columns:1fr 1fr}
+      @media(max-width:760px){
+        .tv-layout{grid-template-columns:1fr}
+        .tv-answers{grid-template-columns:1fr}
+        .tv-qr{flex-direction:row;flex-wrap:wrap}
+        .tv-scoreboard{grid-template-columns:1fr 1fr}
       }
     `}</style>
 
@@ -763,11 +936,16 @@ export function Board(){
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
         <div className="tv-subtitle">¡EL GRAN CONCURSO!</div>
+        <button
+          className={"tv-sound"+(soundOn?" enabled":"")}
+          onClick={enableSound}
+        >
+          {soundOn?"🔊 SONIDO ACTIVADO":"🔇 ACTIVAR SONIDO"}
+        </button>
       </header>
 
       <div className="tv-layout">
         <main className="tv-main">
-
           <div className="tv-phase">
             {PH[g.phase]}
             {g.active_team&&` · ${t[g.active_team-1]?.name||""}`}
@@ -780,12 +958,30 @@ export function Board(){
               :g.question_text}
           </div>
 
+          {showDuelWinner&&(
+            <div className="tv-duel-winner">
+              <h2>🎉 ¡TENEMOS GANADOR!</h2>
+              <div className="duel-name">
+                {duelPlayer.name.toUpperCase()}
+              </div>
+              <p>🏆 {duelTeam?.name||"SU EQUIPO"}</p>
+              <p>¡HA GANADO EL DUELO!</p>
+            </div>
+          )}
+
           {g.phase!=="lobby"&&<>
             <div className="tv-answers">
               {slots.map((s:any,i:number)=>(
-                <div key={i} className={"tv-answer "+(s.text?"":"hidden")}>
-                  <span>{s.text?s.text.toUpperCase():`RESPUESTA ${i+1}`}</span>
-                  <span className="tv-points">{s.text?s.points:"?"}</span>
+                <div
+                  key={i}
+                  className={"tv-answer "+(s.text?"":"hidden")}
+                >
+                  <span>
+                    {s.text?s.text.toUpperCase():`RESPUESTA ${i+1}`}
+                  </span>
+                  <span className="tv-points">
+                    {s.text?s.points:"?"}
+                  </span>
                 </div>
               ))}
             </div>
@@ -814,7 +1010,6 @@ export function Board(){
 
         <aside className="tv-qr">
           <h3>📱 ¡ÚNETE AL JUEGO!</h3>
-
           <QRCodeSVG
             value={playerUrl}
             size={180}
@@ -823,7 +1018,6 @@ export function Board(){
             level="H"
             includeMargin
           />
-
           <p>Escanea para entrar</p>
           <p className="tv-code">{g.code}</p>
           <p>CÓDIGO DE LA SALA</p>

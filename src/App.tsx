@@ -54,19 +54,284 @@ export function Admin(){
     <textarea rows={6} placeholder={"Una por línea: respuesta|puntos\nTacos|42\nPizza|25"} value={f.ans} onChange={e=>setF({...f,ans:e.target.value})}/>
     <button onClick={save}>Guardar</button></div></div>;}
 
+
 export function Play({uid}:{uid:string}){
-  const [c,setC]=useState(qc()); const [n,setN]=useState(""); const [k,setK]=useState(c);
-  const {g,t=[],p=[]}=useGame(c); const me=p.find((x:any)=>x.user_id===uid);
-  const join=async()=>{const {error}=await sb.rpc("join_game",{p_code:k,p_name:n}); if(error) return alert(error.message); setC(k);};
-  useEffect(()=>{ if(c&&!me&&g&&localStorage.getItem("n")) {} },[c]);
-  if(!c||!me) return <div className="w"><h1>🍍 100 Piñas Dijeron</h1>
-    <input placeholder="Código" inputMode="numeric" value={k} onChange={e=>setK(e.target.value)}/>
-    <input placeholder="Tu nombre" value={n} onChange={e=>setN(e.target.value)}/><button onClick={join}>Entrar</button></div>;
-  const on=g.status==="playing"&&((g.phase==="duel"&&g.duel_open)||(["play","steal"].includes(g.phase)&&g.current_player===me.id));
-  return <div className="w"><h2>{me.name} — {me.team_idx?t[me.team_idx-1]?.name:"Esperando equipo…"}</h2>
-    <div className="card">{t.map((x:any)=><b key={x.idx}> {x.name}: {x.score} · </b>)}<div>{g.status==="paused"?"⏸ Pausa":PH[g.phase]}
-      {g.phase==="finished"&&` 🎉 Ganó ${t[g.winner_team-1]?.name}`}</div></div>
-    <button className="big" disabled={!on} onClick={()=>rpc("buzz",{g:g.id})}>{on?"¡PULSA!":"Espera…"}</button></div>;}
+  const [c,setC]=useState(qc());
+  const [n,setN]=useState("");
+  const [k,setK]=useState(c);
+  const {g,t=[],p=[]}=useGame(c);
+  const me=p.find((x:any)=>x.user_id===uid);
+
+  const join=async()=>{
+    if(!k.trim()||!n.trim()) return alert("Escribe el código y tu nombre");
+    const {error}=await sb.rpc("join_game",{p_code:k.trim(),p_name:n.trim()});
+    if(error) return alert(error.message);
+    setC(k.trim());
+  };
+
+  useEffect(()=>{
+    if(c&&!me&&g&&localStorage.getItem("n")) {}
+  },[c]);
+
+  const on=!!g&&g.status==="playing"&&(
+    (g.phase==="duel"&&g.duel_open)||
+    (["play","steal"].includes(g.phase)&&g.current_player===me?.id)
+  );
+
+  const team=me?.team_idx?t[me.team_idx-1]?.name:null;
+
+  const message=!g?"Conectando con la partida…":
+    g.status==="paused"?"La partida está en pausa":
+    g.phase==="lobby"?"Esperando a que comience el concurso":
+    g.phase==="finished"?"¡El concurso ha terminado!":
+    on?"¡ES TU MOMENTO!":"Espera tu turno";
+
+  return <>
+    <style>{`
+      .phone-app {
+        min-height:100vh;
+        box-sizing:border-box;
+        padding:24px 17px;
+        background:radial-gradient(circle at top,#214f7c,#101c38 60%,#080e20);
+        color:white;
+        font-family:Arial,sans-serif;
+        display:flex;
+        justify-content:center;
+      }
+      .phone-content {
+        width:100%;
+        max-width:480px;
+        display:flex;
+        flex-direction:column;
+        gap:20px;
+      }
+      .phone-header {text-align:center;padding:12px 0}
+      .phone-logo {
+        color:#ffd447;
+        font-size:clamp(2rem,9vw,3rem);
+        font-weight:1000;
+        line-height:1.1;
+        text-shadow:0 4px #9b5410,0 0 20px #ffd44755;
+        margin:0;
+      }
+      .phone-tagline {
+        color:#b9d9ff;
+        letter-spacing:4px;
+        font-weight:bold;
+        font-size:.75rem;
+        margin-top:9px;
+      }
+      .phone-card {
+        background:linear-gradient(145deg,#fff,#e8f1ff);
+        color:#12294b;
+        padding:22px;
+        border-radius:22px;
+        box-shadow:0 7px 0 #07152c;
+      }
+      .phone-card h2 {margin:0 0 15px;font-size:1.3rem}
+      .phone-label {
+        display:block;
+        font-size:.8rem;
+        font-weight:900;
+        color:#365779;
+        margin:13px 0 7px;
+      }
+      .phone-input {
+        width:100%;
+        box-sizing:border-box;
+        border:2px solid #c7d8ec;
+        background:white;
+        color:#12294b;
+        padding:15px;
+        border-radius:12px;
+        font-size:1.1rem;
+        outline:none;
+      }
+      .phone-input:focus {border-color:#1677c8}
+      .phone-join {
+        width:100%;
+        border:0;
+        border-radius:13px;
+        padding:17px;
+        margin-top:18px;
+        background:linear-gradient(135deg,#ffd94d,#f3a91c);
+        color:#38240a;
+        font-size:1.1rem;
+        font-weight:1000;
+        cursor:pointer;
+        box-shadow:0 5px #b97812;
+      }
+      .phone-player {
+        text-align:center;
+        background:linear-gradient(135deg,#174d87,#102d58);
+        border:2px solid #ffd447;
+        border-radius:20px;
+        padding:19px;
+      }
+      .phone-player small {color:#b9d9ff;font-weight:bold;letter-spacing:2px}
+      .phone-player h2 {font-size:1.8rem;margin:8px 0;color:#ffd447}
+      .phone-team {
+        display:inline-block;
+        background:#fff;
+        color:#17416e;
+        border-radius:30px;
+        padding:8px 16px;
+        font-weight:900;
+        margin-top:5px;
+      }
+      .phone-scoreboard {
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:10px;
+      }
+      .phone-score {
+        background:#fff;
+        color:#15365d;
+        text-align:center;
+        padding:14px 8px;
+        border-radius:15px;
+        border-bottom:5px solid #ffd447;
+      }
+      .phone-score strong {display:block;font-size:1rem}
+      .phone-score span {display:block;font-size:2rem;font-weight:1000;color:#174d87}
+      .phone-status {
+        background:#173c65;
+        border:1px solid #4779a9;
+        padding:16px;
+        text-align:center;
+        border-radius:15px;
+        font-weight:900;
+        color:#d9eaff;
+      }
+      .phone-status.active {
+        background:#174d38;
+        border:2px solid #65e5a0;
+        color:#baffd6;
+      }
+      .phone-buzzer {
+        width:100%;
+        min-height:190px;
+        border:0;
+        border-radius:28px;
+        background:radial-gradient(circle at 35% 25%,#ff7777,#e31d38 65%,#9c1029);
+        color:white;
+        font-size:2.1rem;
+        font-weight:1000;
+        letter-spacing:1px;
+        box-shadow:0 11px 0 #760e25,0 15px 28px #0006;
+        cursor:pointer;
+        transition:transform .12s,filter .12s;
+      }
+      .phone-buzzer:active:not(:disabled) {
+        transform:translateY(8px);
+        box-shadow:0 3px 0 #760e25;
+      }
+      .phone-buzzer:disabled {
+        background:linear-gradient(145deg,#53657b,#344459);
+        color:#c5d1df;
+        box-shadow:0 8px 0 #202d3d;
+        cursor:not-allowed;
+        opacity:.85;
+      }
+      .phone-buzzer.ready {
+        animation:phone-pulse 1.3s infinite;
+      }
+      @keyframes phone-pulse {
+        0%,100% {filter:brightness(1);transform:scale(1)}
+        50% {filter:brightness(1.2);transform:scale(1.025)}
+      }
+      .phone-footer {
+        text-align:center;
+        color:#9ebcdd;
+        font-size:.75rem;
+        letter-spacing:2px;
+        padding:8px;
+      }
+      @media(max-width:380px) {
+        .phone-app {padding:16px 12px}
+        .phone-buzzer {min-height:165px;font-size:1.8rem}
+      }
+    `}</style>
+
+    <div className="phone-app">
+      <div className="phone-content">
+
+        <header className="phone-header">
+          <h1 className="phone-logo">🍍 100 PIÑAS DIJERON</h1>
+          <div className="phone-tagline">¡EL GRAN CONCURSO!</div>
+        </header>
+
+        {!c||!me ? (
+          <section className="phone-card">
+            <h2>🎮 ¡Únete al concurso!</h2>
+            <p>Ingresa el código de la sala y tu nombre para participar.</p>
+
+            <label className="phone-label">CÓDIGO DE LA SALA</label>
+            <input
+              className="phone-input"
+              placeholder="Ej. 492459"
+              inputMode="numeric"
+              value={k}
+              onChange={e=>setK(e.target.value)}
+            />
+
+            <label className="phone-label">TU NOMBRE</label>
+            <input
+              className="phone-input"
+              placeholder="¿Cómo te llamas?"
+              value={n}
+              onChange={e=>setN(e.target.value)}
+              onKeyDown={e=>{if(e.key==="Enter")join()}}
+            />
+
+            <button className="phone-join" onClick={join}>
+              ¡ENTRAR AL JUEGO! 🍍
+            </button>
+          </section>
+        ) : (
+          <>
+            <section className="phone-player">
+              <small>¡BIENVENIDO AL CONCURSO!</small>
+              <h2>{me.name}</h2>
+              <div className="phone-team">
+                {team||"Esperando equipo…"}
+              </div>
+            </section>
+
+            <section className="phone-scoreboard">
+              {t.map((x:any)=>(
+                <div className="phone-score" key={x.idx}>
+                  <strong>{x.name}</strong>
+                  <span>{x.score}</span>
+                  PUNTOS
+                </div>
+              ))}
+            </section>
+
+            <div className={"phone-status"+(on?" active":"")}>
+              {on?"🔥 ¡ES TU MOMENTO!":`⏳ ${message}`}
+            </div>
+
+            <button
+              className={"phone-buzzer"+(on?" ready":"")}
+              disabled={!on}
+              onClick={()=>rpc("buzz",{g:g.id})}
+            >
+              {on?<>¡PULSA!<br/>🔴</>:
+                g?.phase==="finished"?"🏆 FIN DEL JUEGO":
+                g?.status==="paused"?"⏸ EN PAUSA":
+                "ESPERA…"}
+            </button>
+
+            <div className="phone-footer">
+              🍍 100 PIÑAS DIJERON · ¡MUCHA SUERTE!
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  </>;
+}
 
 
 export function Board(){

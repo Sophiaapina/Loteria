@@ -68,13 +68,248 @@ export function Play({uid}:{uid:string}){
       {g.phase==="finished"&&` 🎉 Ganó ${t[g.winner_team-1]?.name}`}</div></div>
     <button className="big" disabled={!on} onClick={()=>rpc("buzz",{g:g.id})}>{on?"¡PULSA!":"Espera…"}</button></div>;}
 
+
 export function Board(){
-  const {g,t=[],r=[]}=useGame(qc()); if(!g) return <div className="board"><h1>🍍 100 Piñas Dijeron</h1></div>;
-  const slots=Array.from({length:Math.max(g.slot_count,5)},(_,i)=>r.find((x:any)=>x.rank===i+1)||{n:i+1});
-  return <div className="board"><h1 style={{color:"var(--y)",fontSize:"3rem"}}>🍍 100 PIÑAS DIJERON</h1>
-    <h2 style={{color:"#fff",fontSize:"2.2rem"}}>{g.phase==="lobby"?`Código: ${g.code}`:g.question_text}</h2>
-    <div style={{fontSize:"1.6rem"}}>{PH[g.phase]}{g.active_team&&` · ${t[g.active_team-1]?.name}`}{g.phase==="finished"&&` 🎉 ¡Ganó ${t[g.winner_team-1]?.name}!`}</div>
-    {g.phase!=="lobby"&&slots.map((s:any,i:number)=><div key={i} className={"slot"+(s.text?"":" h")}>
-      <span>{s.text?s.text.toUpperCase():i+1}</span><span>{s.text?s.points:""}</span></div>)}
-    <div className="x">{"✘ ".repeat(g.strikes)}</div>
-    <div className="row" style={{fontSize:"2.4rem",fontWeight:900}}>{t.map((x:any)=><div key={x.idx}>{x.name}<br/>{x.score}</div>)}<div>Ronda<br/>{g.round_points}</div></div></div>;}
+  const {g,t=[],r=[]}=useGame(qc());
+
+  const playerUrl = g
+    ? `${location.origin}${import.meta.env.BASE_URL}play?c=${g.code}`
+    : "";
+
+  if(!g) return (
+    <div className="tv-screen">
+      <h1>🍍 100 PIÑAS DIJERON</h1>
+      <h2>Esperando partida...</h2>
+    </div>
+  );
+
+  const slots=Array.from(
+    {length:Math.max(g.slot_count,5)},
+    (_,i)=>r.find((x:any)=>x.rank===i+1)||{n:i+1}
+  );
+
+  return <>
+    <style>{`
+      .tv-screen {
+        min-height:100vh;
+        box-sizing:border-box;
+        padding:25px;
+        background:radial-gradient(ellipse at top,#194d7c,#101c38 65%,#080e20);
+        color:white;
+        font-family:Arial,sans-serif;
+        text-align:center;
+        display:flex;
+        flex-direction:column;
+        gap:18px;
+      }
+      .tv-title {
+        margin:0;
+        font-size:clamp(2rem,4vw,4rem);
+        color:#ffd447;
+        font-weight:1000;
+        text-shadow:0 4px #9b5410,0 0 25px #ffd44770;
+      }
+      .tv-subtitle {
+        color:#b9d9ff;
+        letter-spacing:6px;
+        font-weight:bold;
+      }
+      .tv-layout {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) 230px;
+        gap:20px;
+        flex:1;
+      }
+      .tv-main {
+        display:flex;
+        flex-direction:column;
+        gap:16px;
+        min-width:0;
+      }
+      .tv-phase {
+        color:#ffd447;
+        font-size:clamp(1.1rem,2vw,1.7rem);
+        font-weight:900;
+      }
+      .tv-question {
+        background:linear-gradient(135deg,#19538c,#102d58);
+        border:3px solid #ffd447;
+        border-radius:18px;
+        padding:22px;
+        font-size:clamp(1.4rem,3vw,2.8rem);
+        font-weight:900;
+        box-shadow:0 7px #08172e;
+      }
+      .tv-answers {
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:12px;
+        flex:1;
+        align-content:center;
+      }
+      .tv-answer {
+        min-height:65px;
+        padding:12px 18px;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:10px;
+        background:linear-gradient(110deg,#19538c,#12345e);
+        border:2px solid #65baff;
+        border-radius:12px;
+        font-size:clamp(1rem,2vw,1.7rem);
+        font-weight:900;
+        box-shadow:0 4px #08172e;
+      }
+      .tv-answer.hidden {
+        color:#ffd447;
+        background:#12345e;
+      }
+      .tv-points {
+        color:#ffd447;
+        font-size:1.3em;
+      }
+      .tv-strikes {
+        color:#ff4653;
+        font-size:clamp(2rem,4vw,3.5rem);
+        font-weight:1000;
+        letter-spacing:12px;
+        min-height:45px;
+      }
+      .tv-scoreboard {
+        display:grid;
+        grid-template-columns:repeat(3,minmax(0,1fr));
+        gap:12px;
+      }
+      .tv-team {
+        padding:12px;
+        background:linear-gradient(145deg,#fff,#dceaff);
+        color:#102448;
+        border-radius:14px;
+        border-bottom:6px solid #ffd447;
+      }
+      .tv-team-name {
+        font-size:clamp(.85rem,1.5vw,1.3rem);
+        font-weight:900;
+      }
+      .tv-score {
+        color:#123d75;
+        font-size:clamp(2rem,4vw,3.5rem);
+        font-weight:1000;
+      }
+      .tv-qr {
+        background:white;
+        color:#122345;
+        border:3px solid #ffd447;
+        border-radius:18px;
+        padding:15px 10px;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:center;
+        gap:12px;
+        box-shadow:0 7px #08172e;
+      }
+      .tv-qr h3 {
+        margin:0;
+        color:#123d75;
+        font-size:1.2rem;
+      }
+      .tv-code {
+        font-size:1.8rem;
+        font-weight:1000;
+        letter-spacing:4px;
+        color:#123d75;
+        margin:0;
+      }
+      .tv-qr p {margin:0;font-weight:bold}
+      .tv-footer {
+        color:#a9c9ef;
+        font-size:.85rem;
+        letter-spacing:2px;
+      }
+      @media(max-width:760px) {
+        .tv-layout {grid-template-columns:1fr}
+        .tv-answers {grid-template-columns:1fr}
+        .tv-qr {flex-direction:row;flex-wrap:wrap}
+        .tv-scoreboard {grid-template-columns:1fr 1fr}
+      }
+    `}</style>
+
+    <div className="tv-screen">
+      <header>
+        <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
+        <div className="tv-subtitle">¡EL GRAN CONCURSO!</div>
+      </header>
+
+      <div className="tv-layout">
+        <main className="tv-main">
+
+          <div className="tv-phase">
+            {PH[g.phase]}
+            {g.active_team&&` · ${t[g.active_team-1]?.name||""}`}
+            {g.phase==="finished"&&` 🎉 ¡GANÓ ${t[g.winner_team-1]?.name||""}!`}
+          </div>
+
+          <div className="tv-question">
+            {g.phase==="lobby"
+              ?"¡PREPÁRENSE PARA JUGAR!"
+              :g.question_text}
+          </div>
+
+          {g.phase!=="lobby"&&<>
+            <div className="tv-answers">
+              {slots.map((s:any,i:number)=>(
+                <div key={i} className={"tv-answer "+(s.text?"":"hidden")}>
+                  <span>{s.text?s.text.toUpperCase():`RESPUESTA ${i+1}`}</span>
+                  <span className="tv-points">{s.text?s.points:"?"}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="tv-strikes">
+              {"✖ ".repeat(g.strikes)}
+            </div>
+          </>}
+
+          <div className="tv-scoreboard">
+            {t.map((x:any)=>(
+              <div className="tv-team" key={x.idx}>
+                <div className="tv-team-name">🏆 {x.name}</div>
+                <div className="tv-score">{x.score}</div>
+                <div>PUNTOS</div>
+              </div>
+            ))}
+
+            <div className="tv-team">
+              <div className="tv-team-name">⭐ RONDA</div>
+              <div className="tv-score">{g.round_points}</div>
+              <div>PUNTOS</div>
+            </div>
+          </div>
+        </main>
+
+        <aside className="tv-qr">
+          <h3>📱 ¡ÚNETE AL JUEGO!</h3>
+
+          <QRCodeSVG
+            value={playerUrl}
+            size={180}
+            bgColor="#ffffff"
+            fgColor="#102448"
+            level="H"
+            includeMargin
+          />
+
+          <p>Escanea para entrar</p>
+          <p className="tv-code">{g.code}</p>
+          <p>CÓDIGO DE LA SALA</p>
+        </aside>
+      </div>
+
+      <footer className="tv-footer">
+        🍍 100 PIÑAS DIJERON · ¿CUÁL SERÁ LA RESPUESTA MÁS POPULAR?
+      </footer>
+    </div>
+  </>;
+}

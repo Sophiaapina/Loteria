@@ -319,6 +319,54 @@ export function Play({uid}:{uid:string}){
   const [k,setK]=useState(c);
   const {g,t=[],p=[]}=useGame(c);
   const me=p.find((x:any)=>x.user_id===uid);
+  const [phoneSound,setPhoneSound]=useState(false);
+  const phoneAudio=useRef<AudioContext|null>(null);
+  const previousPhonePhase=useRef<string|null>(null);
+
+  const phoneTone=(kind:string)=>{
+    const ctx=phoneAudio.current;
+    if(!ctx||ctx.state!=="running")return;
+    const notes=kind==="steal"?[440,554,440,659]:[880,1100];
+    notes.forEach((freq,i)=>{
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
+      const at=ctx.currentTime+i*.14;
+      osc.type="triangle";
+      osc.frequency.setValueAtTime(freq,at);
+      gain.gain.setValueAtTime(.001,at);
+      gain.gain.exponentialRampToValueAtTime(.14,at+.02);
+      gain.gain.exponentialRampToValueAtTime(.001,at+.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at+.2);
+    });
+  };
+
+  const enablePhoneSound=async()=>{
+    try{
+      if(!phoneAudio.current)phoneAudio.current=new AudioContext();
+      await phoneAudio.current.resume();
+      setPhoneSound(true);
+      phoneTone("buzz");
+    }catch{
+      alert("No se pudo activar el sonido en este navegador.");
+    }
+  };
+
+  useEffect(()=>{
+    if(!g)return;
+    if(previousPhonePhase.current===null){
+      previousPhonePhase.current=g.phase;
+      return;
+    }
+    if(g.phase!==previousPhonePhase.current){
+      if(g.phase==="steal"&&me?.team_idx!==g.active_team&&phoneSound){
+        phoneTone("steal");
+      }
+      previousPhonePhase.current=g.phase;
+    }
+  },[g?.phase,g?.active_team,me?.team_idx,phoneSound]);
 
   const join=async()=>{
     if(!k.trim()||!n.trim()) return alert("Escribe el código y tu nombre");
@@ -554,6 +602,13 @@ export function Play({uid}:{uid:string}){
               <div className="phone-team">
                 {team||"Esperando equipo…"}
               </div>
+              <button
+                className="phone-join"
+                style={{marginTop:14}}
+                onClick={enablePhoneSound}
+              >
+                {phoneSound?"🔊 SONIDO ACTIVADO":"🔇 ACTIVAR SONIDO"}
+              </button>
             </section>
 
             <section className="phone-scoreboard">
@@ -565,6 +620,42 @@ export function Play({uid}:{uid:string}){
                 </div>
               ))}
             </section>
+
+            <section style={{
+              marginTop:14,
+              padding:16,
+              borderRadius:16,
+              background:"linear-gradient(135deg,#fff4d6,#ffe3a3)",
+              color:"#573b12",
+              textAlign:"center",
+              border:"2px solid #e8b84c"
+            }}>
+              <small style={{fontWeight:900,letterSpacing:2}}>PUNTOS DE ESTA RONDA</small>
+              <div style={{fontSize:"2.5rem",fontWeight:1000,lineHeight:1.2}}>
+                {g?.round_points ?? 0}
+              </div>
+              <small>Se sumarán al marcador al terminar la ronda</small>
+            </section>
+
+            {g?.phase==="steal" && (
+              <section style={{
+                marginTop:14,
+                padding:20,
+                borderRadius:16,
+                background:"linear-gradient(135deg,#8b1724,#d52d3d)",
+                color:"#fff",
+                textAlign:"center",
+                border:"3px solid #ffcf58",
+                boxShadow:"0 0 22px #e83c4c88",
+                animation:"phone-pulse 1s infinite"
+              }}>
+                <div style={{fontSize:"2.5rem"}}>🚨</div>
+                <strong style={{fontSize:"1.5rem",display:"block"}}>
+                  ¡OPORTUNIDAD DE ROBO!
+                </strong>
+                <p>¡El otro equipo puede robar los puntos de la ronda!</p>
+              </section>
+            )}
 
             <div className={"phone-status"+(on?" active":"")}>
               {on?"🔥 ¡ES TU MOMENTO!":`⏳ ${message}`}
@@ -924,12 +1015,90 @@ export function Board(){
         font-size:.85rem;
         letter-spacing:2px;
       }
-      @media(max-width:760px){
-        .tv-layout{grid-template-columns:1fr}
-        .tv-answers{grid-template-columns:1fr}
-        .tv-qr{flex-direction:row;flex-wrap:wrap}
-        .tv-scoreboard{grid-template-columns:1fr 1fr}
+      .tv-participants {
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:14px;
+        margin:18px 0;
       }
+      .tv-participant-team {
+        background:linear-gradient(145deg,#173c65,#102448);
+        border:2px solid #4779a9;
+        border-radius:15px;
+        padding:14px;
+      }
+      .tv-participant-team h3 {
+        margin:0 0 10px;
+        color:#ffd447;
+        font-size:1.05rem;
+      }
+      .tv-participant-list {
+        display:flex;
+        flex-wrap:wrap;
+        gap:8px;
+      }
+      .tv-participant {
+        display:flex;
+        align-items:center;
+        gap:7px;
+        padding:9px 13px;
+        border-radius:20px;
+        background:#ffffff18;
+        color:white;
+        font-weight:800;
+        animation:participantIn .65s cubic-bezier(.2,.8,.2,1) both;
+      }
+      .tv-participant-dot {
+        width:10px;
+        height:10px;
+        border-radius:50%;
+        background:#7b8794;
+        flex-shrink:0;
+      }
+      .tv-participant-dot.online {
+        background:#43e58b;
+        box-shadow:0 0 9px #43e58b;
+      }
+      .tv-waiting-room {
+        background:linear-gradient(145deg,#173c65,#102448);
+        border:3px solid #ffd447;
+        border-radius:18px;
+        padding:20px;
+        margin:18px 0;
+        box-shadow:0 7px #08172e;
+      }
+      .tv-waiting-room h2 {
+        color:#ffd447;
+        text-align:center;
+        margin:0 0 16px;
+        font-size:clamp(1.1rem,2vw,1.7rem);
+      }
+      .tv-waiting-list {
+        display:flex;
+        justify-content:center;
+        flex-wrap:wrap;
+        gap:12px;
+        min-height:45px;
+      }
+      .tv-waiting-list .tv-participant {
+        background:linear-gradient(145deg,#28639a,#173d68);
+        border:1px solid #65baff;
+        font-size:clamp(1rem,1.7vw,1.3rem);
+      }
+      @keyframes participantIn {
+        from {opacity:0;transform:translateY(24px) scale(.85)}
+        to {opacity:1;transform:translateY(0) scale(1)}
+      }
+      @media(max-width:760px) {
+        .tv-layout {grid-template-columns:1fr}
+        .tv-answers {grid-template-columns:1fr}
+        .tv-qr {flex-direction:row;flex-wrap:wrap}
+        .tv-scoreboard {grid-template-columns:1fr 1fr}
+      }
+      @media(max-width:600px) {
+        .tv-participants {grid-template-columns:1fr}
+      }
+
     `}</style>
 
     <div className="tv-screen">
@@ -944,6 +1113,36 @@ export function Board(){
         </button>
       </header>
 
+      {g.phase==="lobby" ? (
+        <section className="tv-waiting-room">
+          <h2>👥 PARTICIPANTES EN SALA</h2>
+          <div className="tv-waiting-list">
+            {p.map((player:any)=>(
+              <div className="tv-participant" key={player.id}>
+                <span className={"tv-participant-dot"+(player.connected?" online":"")}></span>
+                {player.name}
+              </div>
+            ))}
+            {p.length===0 && <span>Esperando participantes...</span>}
+          </div>
+        </section>
+      ) : (
+        <div className="tv-participants">
+          {t.map((team:any)=>(
+            <section className="tv-participant-team" key={team.idx}>
+              <h3>🏆 {team.name}</h3>
+              <div className="tv-participant-list">
+                {p.filter((player:any)=>player.team_idx===team.idx).map((player:any)=>(
+                  <div className="tv-participant" key={player.id+"-"+player.team_idx}>
+                    <span className={"tv-participant-dot"+(player.connected?" online":"")}></span>
+                    {player.name}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
       <div className="tv-layout">
         <main className="tv-main">
           <div className="tv-phase">

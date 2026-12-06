@@ -415,9 +415,16 @@ export function Play({uid}:{uid:string}){
     if(c&&!me&&g&&localStorage.getItem("n")) {}
   },[c]);
 
+  const isStealTurn=!!g&&g.phase==="steal"&&g.current_player===me?.id;
+  const stealPlayer=g?.phase==="steal"
+    ?p.find((x:any)=>x.id===g.current_player)
+    :null;
+  const stealTeam=g?.active_team?3-g.active_team:null;
+
   const on=!!g&&g.status==="playing"&&(
     (g.phase==="duel"&&g.duel_open&&captains.some((x:any)=>x.player_id===me?.id))||
-    (["play","steal"].includes(g.phase)&&g.current_player===me?.id)
+    (g.phase==="play"&&g.current_player===me?.id)||
+    (g.phase==="steal"&&isStealTurn)
   );
 
   const team=me?.team_idx?t[me.team_idx-1]?.name:null;
@@ -426,6 +433,7 @@ export function Play({uid}:{uid:string}){
     g.status==="paused"?"La partida está en pausa":
     g.phase==="lobby"?"Esperando a que comience el concurso":
     g.phase==="finished"?"¡El concurso ha terminado!":
+    g.phase==="steal"?(isStealTurn?"¡Tienes una única oportunidad para robar!":`Robo en curso: ${stealPlayer?.name||"el capitán rival"} tiene el turno`):
     on?"¡ES TU MOMENTO!":"Espera tu turno";
 
   return <>
@@ -687,9 +695,16 @@ export function Play({uid}:{uid:string}){
               }}>
                 <div style={{fontSize:"2.5rem"}}>🚨</div>
                 <strong style={{fontSize:"1.5rem",display:"block"}}>
-                  ¡OPORTUNIDAD DE ROBO!
+                  {isStealTurn?"¡TE TOCA ROBAR!":"¡ROBO EN CURSO!"}
                 </strong>
-                <p>¡El otro equipo puede robar los puntos de la ronda!</p>
+                <p>
+                  {isStealTurn
+                    ? "Tienes una sola oportunidad. ¡Pulsa y responde para intentar llevarte los puntos!"
+                    : `${stealPlayer?.name||"El capitán rival"} del ${t[(stealTeam||1)-1]?.name||"equipo contrario"} tiene la única oportunidad de robo.`}
+                </p>
+                <p style={{fontWeight:1000,fontSize:"1.1rem",marginBottom:0}}>
+                  🏆 Hay {g.round_points||0} puntos en juego
+                </p>
               </section>
             )}
 
@@ -1289,7 +1304,37 @@ export function Board(){
           <div className="tv-start-pineapple">🍍</div>
           <div className="tv-start-kicker">¡ATENCIÓN, CONCURSANTES!</div>
           <h2>¡LA PARTIDA HA COMENZADO!</h2>
-          <p>Prepárense para jugar</p>
+          <p>¡Estas son las reglas para ganar!</p>
+          <div style={{
+            display:"grid",
+            gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",
+            gap:12,
+            width:"100%",
+            maxWidth:900,
+            margin:"20px auto 0",
+            textAlign:"left"
+          }}>
+            {[
+              ["1","🗳️ ELIGAN A SU CAPITÁN","Cada equipo vota desde sus celulares. El más votado será su representante."],
+              ["2","⚔️ DUELO DE CAPITANES","Los dos capitanes compiten por el derecho de jugar. ¡Hay que estar atentos al timbre!"],
+              ["3","🎯 ADIVINEN","El equipo responde por turnos. Cada jugador tiene 25 segundos y el administrador valida las respuestas."],
+              ["4","✖️ TRES ERRORES","Al acumular tres errores, el equipo contrario tendrá una oportunidad de robar."],
+              ["5","🚨 ¡ROBO!","Solo el capitán del equipo contrario puede responder. Si acierta, se lleva los puntos de la ronda; si falla, los conserva el otro equipo."],
+              ["6","🏆 ¡A GANAR!","Gana el primer equipo que llegue a 500 puntos."]
+            ].map(([number,title,description])=>(
+              <div key={number} style={{
+                background:"#102b50",
+                border:"2px solid #d4a936",
+                borderRadius:14,
+                padding:"13px 15px",
+                color:"#fff"
+              }}>
+                <div style={{color:"#ffd447",fontSize:12,fontWeight:1000}}>REGLA {number}</div>
+                <strong style={{display:"block",margin:"5px 0",color:"#ffd447"}}>{title}</strong>
+                <span style={{fontSize:13,lineHeight:1.4}}>{description}</span>
+              </div>
+            ))}
+          </div>
         </section>
       )}
       <div className="tv-layout">
@@ -1338,7 +1383,20 @@ export function Board(){
                 const remaining=Math.max(0,(g.round_seconds||25)-Math.floor((clock-new Date(g.turn_started_at).getTime())/1000));
                 return <p style={{fontSize:30}}>⏱️ {remaining>0?remaining+" segundos":"¡TIEMPO TERMINADO!"}</p>;
               })()}
-              {g.phase==="steal"&&<p>El capitán del equipo contrario tiene una oportunidad.</p>}
+              {g.phase==="steal"&&<>
+                <p style={{fontSize:22,fontWeight:1000,color:"#ffd447"}}>
+                  🚨 ¡UNA SOLA OPORTUNIDAD DE ROBO!
+                </p>
+                <p style={{fontSize:19}}>
+                  👑 {p.find((x:any)=>x.id===g.current_player)?.name||"Capitán"}
+                </p>
+                <p>
+                  Representa a {t[(3-(g.active_team||1))-1]?.name||"el equipo contrario"}
+                </p>
+                <p>
+                  🏆 {g.round_points||0} puntos en juego. Si falla, los puntos se quedan con {t[(g.active_team||1)-1]?.name||"el equipo original"}.
+                </p>
+              </>}
             </section>
           )}
 

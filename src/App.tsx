@@ -1090,6 +1090,66 @@ export function Board(){
         background:#216b4c;
         border-color:#75e4a7;
       }
+
+      .tv-is-lobby .tv-layout{
+        display:grid;
+        grid-template-columns:1fr;
+        justify-items:center;
+      }
+      .tv-is-lobby .tv-main,
+      .tv-is-lobby .tv-participants,
+      .tv-is-lobby .tv-footer{
+        display:none;
+      }
+      .tv-is-lobby .tv-qr{
+        width:min(100%,430px);
+        min-height:330px;
+        margin:0 auto;
+        padding:25px;
+        border-width:4px;
+        box-shadow:0 12px 0 #08172e,0 0 35px #ffd44765;
+        animation:tvQrFloat 3s ease-in-out infinite;
+      }
+      .tv-is-lobby .tv-qr svg{
+        width:min(230px,65vw);
+        height:auto;
+      }
+      .tv-is-starting .tv-layout,
+      .tv-is-starting .tv-participants{
+        display:none;
+      }
+      .tv-is-playing .tv-participants,
+      .tv-is-playing .tv-qr{
+        display:none;
+      }
+      .tv-start-banner{
+        max-width:1100px;
+        margin:20px auto;
+        padding:clamp(22px,4vw,42px);
+        border:3px solid #ffd447;
+        border-radius:25px;
+        color:#102448;
+        background:linear-gradient(120deg,#ffe98b,#ffc32f,#fff0ad);
+        box-shadow:0 9px 0 #9b6417,0 0 40px #ffd44765;
+        animation:tvStartPop .9s cubic-bezier(.2,.8,.2,1) both;
+      }
+      .tv-start-pineapple{font-size:clamp(2.5rem,5vw,4rem)}
+      .tv-start-kicker{font-weight:1000;letter-spacing:4px}
+      .tv-start-banner h2{
+        margin:10px 0;
+        font-size:clamp(1.8rem,4vw,3.8rem);
+        font-weight:1000;
+      }
+      .tv-start-banner p{font-size:1.3rem;font-weight:900}
+      @keyframes tvQrFloat{
+        0%,100%{transform:translateY(0)}
+        50%{transform:translateY(-9px)}
+      }
+      @keyframes tvStartPop{
+        0%{opacity:0;transform:scale(.55) rotate(-3deg)}
+        70%{opacity:1;transform:scale(1.04) rotate(1deg)}
+        100%{opacity:1;transform:scale(1) rotate(0)}
+      }
       .tv-footer{
         color:#a9c9ef;
         font-size:.85rem;
@@ -1181,7 +1241,7 @@ export function Board(){
 
     `}</style>
 
-    <div className="tv-screen">
+    <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")}>
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
         <div className="tv-subtitle">¡EL GRAN CONCURSO!</div>
@@ -1193,7 +1253,7 @@ export function Board(){
         </button>
       </header>
 
-      {g.phase==="lobby" ? (
+      {g.status==="lobby" ? (
         <section className="tv-waiting-room">
           <h2>👥 PARTICIPANTES EN SALA</h2>
           <div className="tv-waiting-list">
@@ -1223,6 +1283,14 @@ export function Board(){
             </section>
           ))}
         </div>
+      )}
+      {g.status!=="lobby"&&g.phase==="lobby"&&(
+        <section className="tv-start-banner">
+          <div className="tv-start-pineapple">🍍</div>
+          <div className="tv-start-kicker">¡ATENCIÓN, CONCURSANTES!</div>
+          <h2>¡LA PARTIDA HA COMENZADO!</h2>
+          <p>Prepárense para jugar</p>
+        </section>
       )}
       <div className="tv-layout">
         <main className="tv-main">

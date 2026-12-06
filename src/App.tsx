@@ -3,15 +3,23 @@ import {QRCodeSVG} from "qrcode.react";
 import {sb,useGame} from "./supa";
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
-const PH:any={lobby:"Sala de espera",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
+const PH:any={lobby:"Sala de espera",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
 
 
 export function Admin(){
   const [c,setC]=useState(qc());
-  const {g,t=[],p=[],r=[],b}=useGame(c);
+  const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[]}=useGame(c);
   const [qs,setQs]=useState<any[]>([]);
   const [ans,setAns]=useState<any[]>([]);
   const [f,setF]=useState({text:"",cat:"General",ans:""});
+  const [roundLimit,setRoundLimit]=useState(5);
+
+  const startGame=async()=>{
+    const {error:e1}=await sb.rpc("set_round_limit",{g:g.id,n:roundLimit});
+    if(e1)return alert(e1.message);
+    const {error:e2}=await sb.rpc("start_game",{g:g.id});
+    if(e2)return alert(e2.message);
+  };
 
   const loadQs=async()=>{
     setQs((await sb.from("questions").select("*").order("category")).data||[]);
@@ -215,6 +223,24 @@ export function Admin(){
             <div className="stat"><span className="muted">Puntos de ronda</span><strong>{g.round_points}</strong></div>
           </div>
           {g.phase!=="lobby"&&<p>🎯 Turno: <b>{g.active_team?nm(g.active_team):"—"}</b> · {who(g.current_player)||"—"}</p>}
+          {g.phase==="captain_vote"&&<div style={{padding:14,background:"#102744",borderRadius:12}}>
+            <h3>🗳️ Votación de capitanes</h3>
+            {t.map((team:any)=>{
+              const total=p.filter((x:any)=>x.team_idx===team.idx).length;
+              const count=votes.filter((x:any)=>x.team_idx===team.idx).length;
+              const captain=captains.find((x:any)=>x.team_idx===team.idx);
+              return <p key={team.idx}><b>{team.name}:</b> {captain?`👑 ${who(captain.player_id)} · ${captain.vote_count} votos${captain.tie_broken?" · desempate aleatorio":""}`:`${count}/${total} votos recibidos`}</p>;
+            })}
+          </div>}
+          {g.phase==="duel"&&<div style={{padding:14,background:"#102744",borderRadius:12}}>
+            <h3>⚔️ Duelo de capitanes</h3>
+            {captains.map((x:any)=><p key={x.team_idx}>Equipo {x.team_idx}: <b>{who(x.player_id)||"Capitán"}</b></p>)}
+            {g.duel_open?<p className="muted">Esperando el timbre de uno de los capitanes…</p>:<p>Elige qué equipo jugará después del duelo.</p>}
+            {!g.duel_open&&b?.round_no===g.round_no&&t.map((team:any)=>
+              <button className="admin-button gold" key={team.idx}
+                onClick={()=>rpc("set_turn",{g:g.id,t:team.idx})}>Dar turno a {team.name}</button>
+            )}
+          </div>}
           {b&&<p>🔔 Último timbre: <b>{who(b.player_id)||"Jugador"}</b></p>}
           <button className="admin-button gold" onClick={()=>rpc("set_status",{g:g.id,s:g.status==="paused"?"playing":"paused"})}>
             {g.status==="paused"?"▶ Reanudar partida":"⏸ Pausar partida"}
@@ -232,7 +258,8 @@ export function Admin(){
               <button className="admin-button red" onClick={()=>rpc("adjust_score",{g:g.id,t:x.idx,d:-10})}>−10</button>
               <button className="admin-button green" onClick={()=>rpc("adjust_score",{g:g.id,t:x.idx,d:10})}>+10</button>
             </div>
-            <button className="admin-button gold" disabled={g.phase==="lobby"} onClick={()=>rpc("set_turn",{g:g.id,t:x.idx})}>Dar turno</button>
+            {g.phase==="duel"&&!g.duel_open&&b?.round_no===g.round_no&&
+              <button className="admin-button gold" onClick={()=>rpc("set_turn",{g:g.id,t:x.idx})}>Dar turno a este equipo</button>}
             <h3>Participantes</h3>
             {p.filter((y:any)=>y.team_idx===x.idx).map((y:any)=>
               <div className="player-line" key={y.id}>
@@ -249,10 +276,16 @@ export function Admin(){
             <p className="muted">Participantes conectados: {p.length}</p>
             {p.map((y:any)=><span className="pill" key={y.id} style={{margin:4}}>{y.name}</span>)}
             <div style={{marginTop:18}}>
-              <button className="admin-button gold" disabled={p.length<2} onClick={()=>rpc("start_game",{g:g.id})}>
-                🚀 Iniciar partida
-              </button>
-              {p.length<2&&<p className="muted">Se necesitan al menos 2 jugadores.</p>}
+              {g.status==="lobby"&&<>
+                <label>NÚMERO DE RONDAS</label>
+                <input type="number" min="1" max="20" value={roundLimit}
+                  onChange={e=>setRoundLimit(Math.max(1,Math.min(20,Number(e.target.value)||1)))}/>
+                <button className="admin-button gold" disabled={p.length<2} onClick={startGame}>
+                  🚀 Iniciar partida
+                </button>
+                {p.length<2&&<p className="muted">Se necesitan al menos 2 jugadores.</p>}
+              </>}
+              {g.status==="playing"&&<p className="muted">Partida iniciada. Selecciona una pregunta del banco para comenzar la primera ronda.</p>}
             </div>
           </section>
         :
@@ -317,8 +350,11 @@ export function Play({uid}:{uid:string}){
   const [c,setC]=useState(qc());
   const [n,setN]=useState("");
   const [k,setK]=useState(c);
-  const {g,t=[],p=[]}=useGame(c);
+  const {g,t=[],p=[],c:captains=[],v:votes=[]}=useGame(c);
   const me=p.find((x:any)=>x.user_id===uid);
+  const myCaptain=captains.find((x:any)=>x.player_id===me?.id);
+  const myVote=votes.find((x:any)=>x.voter_id===me?.id);
+  const myTeamCaptain=captains.find((x:any)=>x.team_idx===me?.team_idx);
   const [phoneSound,setPhoneSound]=useState(false);
   const phoneAudio=useRef<AudioContext|null>(null);
   const previousPhonePhase=useRef<string|null>(null);
@@ -380,7 +416,7 @@ export function Play({uid}:{uid:string}){
   },[c]);
 
   const on=!!g&&g.status==="playing"&&(
-    (g.phase==="duel"&&g.duel_open)||
+    (g.phase==="duel"&&g.duel_open&&captains.some((x:any)=>x.player_id===me?.id))||
     (["play","steal"].includes(g.phase)&&g.current_player===me?.id)
   );
 
@@ -657,6 +693,45 @@ export function Play({uid}:{uid:string}){
               </section>
             )}
 
+            {g?.phase==="captain_vote"&&(
+              <section className="phone-card">
+                <h2>🗳️ Elige al capitán de tu equipo</h2>
+                <p>Todos los integrantes de tu equipo deben votar. Solo puedes votar una vez.</p>
+                {myTeamCaptain?
+                  <div style={{padding:14,background:"#d9f6e5",borderRadius:12}}>
+                    👑 Capitán elegido: <b>{p.find((x:any)=>x.id===myTeamCaptain.player_id)?.name}</b>
+                  </div>
+                  :myVote?
+                    <div style={{padding:14,background:"#d9f6e5",borderRadius:12}}>
+                      ✅ Tu voto quedó registrado. Espera a los demás integrantes.
+                    </div>
+                    :p.filter((x:any)=>x.team_idx===me?.team_idx).map((candidate:any)=>(
+                      <button key={candidate.id} className="phone-join"
+                        onClick={()=>rpc("vote_captain",{g:g.id,candidate:candidate.id})}>
+                        👑 Votar por {candidate.name}
+                      </button>
+                    ))
+                }
+                <p>Votos de tu equipo: {votes.filter((x:any)=>x.team_idx===me?.team_idx).length}/{p.filter((x:any)=>x.team_idx===me?.team_idx).length}</p>
+              </section>
+            )}
+
+            {g?.phase==="duel"&&(
+              <section className="phone-card" style={{textAlign:"center"}}>
+                <h2>⚔️ ¡Duelo de capitanes!</h2>
+                {captains.map((x:any)=><p key={x.team_idx}>{t[x.team_idx-1]?.name}: <b>{p.find((y:any)=>y.id===x.player_id)?.name}</b></p>)}
+                <p>{myCaptain?"Tú representas a tu equipo. ¡Prepárate para pulsar!":"Solo los capitanes pueden participar en el duelo."}</p>
+              </section>
+            )}
+
+            {g?.phase==="play"&&(
+              <section className="phone-card" style={{textAlign:"center"}}>
+                <h2>🎯 Turno de juego</h2>
+                <p>Jugador actual: <b>{p.find((x:any)=>x.id===g.current_player)?.name||"—"}</b></p>
+                <p>El administrador calificará tu respuesta. El tiempo no aplica errores automáticamente.</p>
+              </section>
+            )}
+
             <div className={"phone-status"+(on?" active":"")}>
               {on?"🔥 ¡ES TU MOMENTO!":`⏳ ${message}`}
             </div>
@@ -684,8 +759,13 @@ export function Play({uid}:{uid:string}){
 
 
 export function Board(){
-  const {g,t=[],p=[],r=[],b}=useGame(qc());
+  const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[]}=useGame(qc());
   const [soundOn,setSoundOn]=useState(false);
+  const [clock,setClock]=useState(Date.now());
+  useEffect(()=>{
+    const timer=setInterval(()=>setClock(Date.now()),250);
+    return ()=>clearInterval(timer);
+  },[]);
   const audioRef=useRef<AudioContext|null>(null);
   const previousRef=useRef<any>(null);
 
@@ -1136,6 +1216,7 @@ export function Board(){
                   <div className="tv-participant" key={player.id+"-"+player.team_idx}>
                     <span className={"tv-participant-dot"+(player.connected?" online":"")}></span>
                     {player.name}
+                    {captains.some((x:any)=>x.player_id===player.id)&&" 👑"}
                   </div>
                 ))}
               </div>
@@ -1156,6 +1237,42 @@ export function Board(){
               ?"¡PREPÁRENSE PARA JUGAR!"
               :g.question_text}
           </div>
+
+          {g.phase==="captain_vote"&&(
+            <section className="tv-duel-winner">
+              <h2>🗳️ VOTACIÓN DE CAPITANES</h2>
+              {t.map((team:any)=>{
+                const total=p.filter((x:any)=>x.team_idx===team.idx).length;
+                const count=votes.filter((x:any)=>x.team_idx===team.idx).length;
+                const captain=captains.find((x:any)=>x.team_idx===team.idx);
+                return <p key={team.idx}>🏆 {team.name}: {captain
+                  ?`👑 ${p.find((x:any)=>x.id===captain.player_id)?.name}`
+                  :`${count} de ${total} votos`}
+                </p>;
+              })}
+            </section>
+          )}
+
+          {g.phase==="duel"&&(
+            <section className="tv-duel-winner">
+              <h2>⚔️ DUELO DE CAPITANES</h2>
+              {captains.map((x:any)=><p key={x.team_idx}>🏆 {t[x.team_idx-1]?.name}: <b>{p.find((y:any)=>y.id===x.player_id)?.name}</b></p>)}
+              {g.duel_open&&<p>¡Que pulsen los capitanes!</p>}
+              {!g.duel_open&&b?.round_no===g.round_no&&<p>¡El administrador está decidiendo qué equipo juega!</p>}
+            </section>
+          )}
+
+          {["play","steal"].includes(g.phase)&&(
+            <section className="tv-duel-winner">
+              <h2>{g.phase==="steal"?"🚨 TURNO DE ROBO":"🎯 JUGADOR EN TURNO"}</h2>
+              <div className="duel-name">{p.find((x:any)=>x.id===g.current_player)?.name||"—"}</div>
+              {g.turn_started_at&&g.phase==="play"&&(()=>{
+                const remaining=Math.max(0,(g.round_seconds||25)-Math.floor((clock-new Date(g.turn_started_at).getTime())/1000));
+                return <p style={{fontSize:30}}>⏱️ {remaining>0?remaining+" segundos":"¡TIEMPO TERMINADO!"}</p>;
+              })()}
+              {g.phase==="steal"&&<p>El capitán del equipo contrario tiene una oportunidad.</p>}
+            </section>
+          )}
 
           {showDuelWinner&&(
             <div className="tv-duel-winner">

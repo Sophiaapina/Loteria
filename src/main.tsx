@@ -1,3 +1,4 @@
+import "./theme.css";
 import { createRoot } from "react-dom/client";
 import { ensureAuth } from "./supa";
 import { Admin, Play, Board } from "./App";

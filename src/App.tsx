@@ -1,6 +1,7 @@
 import {useEffect,useState,useRef} from "react";
 import {QRCodeSVG} from "qrcode.react";
 import {sb,useGame} from "./supa";
+import FinalShow from "./FinalShow";
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
 const PH:any={lobby:"Sala de espera",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
@@ -429,6 +430,42 @@ export function Play({uid}:{uid:string}){
 
   const team=me?.team_idx?t[me.team_idx-1]?.name:null;
 
+  // Toques del botón: se mandan en lotes para el premio "El más enfadoso".
+  // "Rival" = toques mientras juega el otro equipo (o mientras roban puntos a tu equipo).
+  const tapsPending=useRef({n:0,r:0});
+  const gameIdRef=useRef<string|undefined>(undefined);
+  gameIdRef.current=g?.id;
+  const isRivalTurn=!!g&&g.status==="playing"&&!!me?.team_idx&&(
+    (g.phase==="play"&&me.team_idx!==g.active_team)||
+    (g.phase==="steal"&&me.team_idx===g.active_team)
+  );
+  const flushTaps=async()=>{
+    const {n,r}=tapsPending.current;
+    const gid=gameIdRef.current;
+    if(!gid||!n)return;
+    tapsPending.current={n:0,r:0};
+    const {error}=await sb.rpc("add_taps",{g:gid,n,rival:r});
+    if(error){
+      tapsPending.current={n:tapsPending.current.n+n,r:tapsPending.current.r+r};
+    }
+  };
+  const pressBuzzer=()=>{
+    if(!g||!me)return;
+    if(g.status==="playing"){
+      tapsPending.current.n+=1;
+      if(isRivalTurn)tapsPending.current.r+=1;
+      if(navigator.vibrate)navigator.vibrate(on?30:10);
+    }
+    if(on)rpc("buzz",{g:g.id});
+  };
+  useEffect(()=>{
+    const iv=setInterval(flushTaps,2000);
+    return()=>clearInterval(iv);
+  },[]);
+  useEffect(()=>{
+    if(g?.phase==="finished")flushTaps();
+  },[g?.phase]);
+
   const message=!g?"Conectando con la partida…":
     g.status==="paused"?"La partida está en pausa":
     g.phase==="lobby"?"Esperando a que comience el concurso":
@@ -576,12 +613,16 @@ export function Play({uid}:{uid:string}){
         transform:translateY(8px);
         box-shadow:0 3px 0 #760e25;
       }
-      .phone-buzzer:disabled {
+      .phone-buzzer{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+      .phone-buzzer:disabled,.phone-buzzer.idle {
         background:linear-gradient(145deg,#53657b,#344459);
         color:#c5d1df;
         box-shadow:0 8px 0 #202d3d;
-        cursor:not-allowed;
         opacity:.85;
+      }
+      .phone-buzzer.idle:active {
+        transform:translateY(6px);
+        box-shadow:0 2px 0 #202d3d;
       }
       .phone-buzzer.ready {
         animation:phone-pulse 1.3s infinite;
@@ -752,9 +793,8 @@ export function Play({uid}:{uid:string}){
             </div>
 
             <button
-              className={"phone-buzzer"+(on?" ready":"")}
-              disabled={!on}
-              onClick={()=>rpc("buzz",{g:g.id})}
+              className={"phone-buzzer"+(on?" ready":" idle")}
+              onClick={pressBuzzer}
             >
               {on?<>¡PULSA!<br/>🔴</>:
                 g?.phase==="finished"?"🏆 FIN DEL JUEGO":
@@ -774,7 +814,7 @@ export function Play({uid}:{uid:string}){
 
 
 export function Board(){
-  const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[]}=useGame(qc());
+  const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[],e:events=[],tp:taps=[],d:duels=[]}=useGame(qc());
   const [soundOn,setSoundOn]=useState(false);
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{
@@ -798,7 +838,9 @@ export function Board(){
       answer:[[523,0,.12],[659,.12,.12],[784,.24,.25]],
       strike:[[220,0,.25],[165,.28,.35]],
       steal:[[440,0,.15],[554,.16,.15],[440,.32,.15],[659,.48,.3]],
-      victory:[[523,0,.2],[659,.2,.2],[784,.4,.2],[1046,.6,.5]]
+      victory:[[523,0,.2],[659,.2,.2],[784,.4,.2],[1046,.6,.5]],
+      drum:Array.from({length:14},(_,i)=>[110+i*6,i*.12,.1]),
+      fanfare:[[523,0,.14],[523,.16,.14],[523,.32,.14],[698,.5,.45],[587,.98,.14],[698,1.14,.14],[880,1.3,.6]]
     };
 
     (patterns[kind]||[]).forEach(([freq,start,duration]:number[])=>{
@@ -894,6 +936,16 @@ export function Board(){
     b?.round_no,
     soundOn
   ]);
+
+  const [showFinal,setShowFinal]=useState(false);
+  const finalStarted=useRef(false);
+  useEffect(()=>{
+    if(g?.phase!=="finished"){finalStarted.current=false;return;}
+    if(finalStarted.current)return;
+    finalStarted.current=true;
+    const timer=setTimeout(()=>setShowFinal(true),4000);
+    return()=>clearTimeout(timer);
+  },[g?.phase]);
 
   if(!g)return(
     <div className="tv-screen">
@@ -1256,6 +1308,8 @@ export function Board(){
 
     `}</style>
 
+    {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
+      play={playPattern} onClose={()=>setShowFinal(false)}/>}
     <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")}>
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
@@ -1266,6 +1320,10 @@ export function Board(){
         >
           {soundOn?"🔊 SONIDO ACTIVADO":"🔇 ACTIVAR SONIDO"}
         </button>
+        {g.phase==="finished"&&
+          <button className="tv-sound enabled" style={{marginLeft:8}} onClick={()=>setShowFinal(true)}>
+            🎬 VER VIDEO FINAL
+          </button>}
       </header>
 
       {g.status==="lobby" ? (
@@ -1342,7 +1400,7 @@ export function Board(){
           <div className="tv-phase">
             {PH[g.phase]}
             {g.active_team&&` · ${t[g.active_team-1]?.name||""}`}
-            {g.phase==="finished"&&` 🎉 ¡GANÓ ${t[g.winner_team-1]?.name||""}!`}
+            {g.phase==="finished"&&(g.winner_team?` 🎉 ¡GANÓ ${t[g.winner_team-1]?.name||""}!`:" 🤝 ¡EMPATE!")}
           </div>
 
           <div className="tv-question">

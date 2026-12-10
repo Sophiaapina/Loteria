@@ -40,6 +40,19 @@ export function useGame(code: string) {
         sb.from("captain_votes").select("*").eq("game_id", g.id).eq("round_no", g.round_no)
       ]);
 
+      // Al terminar la partida cargamos también el historial para los premios.
+      let e: any[] = [], tp: any[] = [], d: any[] = [];
+      if (g.phase === "finished") {
+        const [ev, tx, du] = await Promise.all([
+          sb.from("events").select("*").eq("game_id", g.id).order("id"),
+          sb.from("taps").select("*").eq("game_id", g.id),
+          sb.from("buzzes").select("*").eq("game_id", g.id).lt("round_no", 1000)
+        ]);
+        e = ev.data || [];
+        tp = tx.data || [];
+        d = du.data || [];
+      }
+
       set({
         g,
         t: t.data || [],
@@ -47,7 +60,10 @@ export function useGame(code: string) {
         r: r.data || [],
         b: b.data?.[0],
         c: c.data || [],
-        v: v.data || []
+        v: v.data || [],
+        e,
+        tp,
+        d
       });
     };
 

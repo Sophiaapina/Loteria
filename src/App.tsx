@@ -76,7 +76,7 @@ export function Admin(){
       const cell=(v:any)=>'"'+String(v??"").replace(/"/g,'""')+'"';
       rows.push([q.text,q.category,a.text,a.points,q.active].map(cell).join(","));
     }));
-    const blob=new Blob(["\\ufeff"+rows.join("\\r\\n")],{type:"text/csv;charset=utf-8"});
+    const blob=new Blob(["\uFEFF"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob);const a=document.createElement("a");
     a.href=url;a.download="100-pinas-preguntas.csv";a.click();URL.revokeObjectURL(url);
   };
@@ -85,7 +85,7 @@ export function Admin(){
     const file=event.target.files?.[0];if(!file)return;
     const reader=new FileReader();
     reader.onload=async()=>{
-      const lines=String(reader.result||"").split(/\\r?\\n/).filter(Boolean);
+      const lines=String(reader.result||"").split(/\r?\n/).filter(Boolean);
       const parse=(line:string)=>{const out:string[]=[];let value="",quoted=false;
         for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'&&line[i+1]==='"'){value+='"';i++;}
           else if(ch==='"')quoted=!quoted;else if(ch===","&&!quoted){out.push(value);value="";}else value+=ch;}
@@ -93,7 +93,7 @@ export function Admin(){
       const grouped=new Map<string,any>();
       lines.slice(1).map(parse).forEach(row=>{const [question,category,answer,points]=row;
         if(!question||!answer||!Number.isFinite(Number(points)))return;
-        const key=question+"\\u0000"+(category||"General");
+        const key=question+"\u0000"+(category||"General");
         if(!grouped.has(key))grouped.set(key,{question,category:category||"General",answers:[]});
         grouped.get(key).answers.push({text:answer,points:Number(points)});
       });

@@ -494,6 +494,7 @@ export function Play({uid}:{uid:string}){
   const [selfiePreview,setSelfiePreview]=useState("");
 
   const [uploadingSelfie,setUploadingSelfie]=useState(false);
+  const [teamName,setTeamName]=useState("");
   const [k,setK]=useState(c);
   const {g,t=[],p=[],c:captains=[],v:votes=[]}=useGame(c);
   const me=p.find((x:any)=>x.user_id===uid);
@@ -607,7 +608,17 @@ export function Play({uid}:{uid:string}){
     (g.phase==="steal"&&isStealTurn)
   );
 
-  const team=me?.team_idx?t[me.team_idx-1]?.name:null;
+  const myTeam=t.find((x:any)=>x.idx===me?.team_idx);
+  const team=myTeam?.name||null;
+  useEffect(()=>{setTeamName(team||"");},[team]);
+  const saveTeamName=async()=>{
+    if(!g?.id||!me?.team_idx)return;
+    const value=teamName.trim();
+    if(!value)return alert("Escribe un nombre para tu equipo.");
+    const {error}=await sb.rpc("rename_team",{g:g.id,t:me.team_idx,n:value});
+    if(error)return alert("No se pudo cambiar el nombre: "+error.message);
+    alert("¡Nombre del equipo actualizado!");
+  };
 
   // Toques del botón: se mandan en lotes para el premio "El más enfadoso".
   // "Rival" = toques mientras juega el otro equipo (o mientras roban puntos a tu equipo).
@@ -727,6 +738,15 @@ export function Play({uid}:{uid:string}){
         outline:none;
       }
       .phone-input:focus {border-color:#1677c8}
+      .join-selfie-preview{display:block!important;width:96px!important;height:96px!important;max-width:96px!important;object-fit:cover!important;border-radius:50%!important;margin:10px auto 14px!important;border:4px solid #e8b84c;box-shadow:0 3px 12px #17385b33}
+      .join-selfie-picker,.phone-avatar-edit{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:50px;padding:13px 16px;border:2px solid #d7a72e;border-radius:13px;background:linear-gradient(135deg,#fff0b7,#ffd447);color:#51360d;font-weight:1000;font-size:1rem;text-align:center;cursor:pointer;box-shadow:0 4px 0 #b97812;transition:transform .15s,filter .15s;box-sizing:border-box}
+      .join-selfie-picker:hover,.phone-avatar-edit:hover{filter:brightness(1.04);transform:translateY(-1px)}
+      .join-selfie-picker:active,.phone-avatar-edit:active{transform:translateY(2px);box-shadow:0 2px 0 #b97812}
+      .phone-avatar-edit{max-width:300px;margin:12px auto 0}
+      .phone-team-editor{margin:14px auto 0;padding:13px;background:#ffffff12;border:1px solid #ffd44766;border-radius:14px;max-width:340px}
+      .phone-team-editor label{display:block;color:#ffe18a;font-size:.78rem;font-weight:900;margin-bottom:7px}
+      .phone-team-editor input{width:100%;box-sizing:border-box;padding:12px;border:2px solid #d7e5f5;border-radius:10px;background:#fff;color:#17385b;font:inherit;font-weight:800;text-align:center}
+      .phone-team-editor button{width:100%;margin-top:9px;padding:12px;border:0;border-radius:10px;background:#ffd447;color:#51360d;font-weight:1000;cursor:pointer}
       .phone-join {
         width:100%;
         border:0;
@@ -896,6 +916,7 @@ export function Play({uid}:{uid:string}){
             <section className="phone-player">
               <small>¡BIENVENIDO AL CONCURSO!</small>
               <h2>{me.name}</h2>
+              {me.avatar_url&&<img className="join-selfie-preview" src={me.avatar_url} alt="Tu foto de perfil"/>}
               <label className="phone-avatar-edit">
                 {uploadingSelfie?"⏳ Guardando foto…":me.avatar_url?"📸 Cambiar mi selfie":"📸 Subir mi selfie"}
                 <input type="file" accept="image/*" capture="user" onChange={uploadSelfie} disabled={uploadingSelfie} style={{display:"none"}}/>
@@ -904,6 +925,13 @@ export function Play({uid}:{uid:string}){
               <div className="phone-team">
                 {team||"Esperando equipo…"}
               </div>
+              {myCaptain&&(
+                <div className="phone-team-editor">
+                  <label htmlFor="captain-team-name">👑 ERES CAPITÁN · NOMBRE DEL EQUIPO</label>
+                  <input id="captain-team-name" maxLength={30} value={teamName} onChange={e=>setTeamName(e.target.value)} placeholder="Nombre de tu equipo"/>
+                  <button onClick={saveTeamName}>💾 Guardar nombre</button>
+                </div>
+              )}
               <button
                 className="phone-join"
                 style={{marginTop:14}}

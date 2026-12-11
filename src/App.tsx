@@ -284,22 +284,42 @@ export function Admin(){
           </div>
           <section style={{padding:16,margin:"14px 0",background:"#102744",border:"1px solid #45617f",borderRadius:14}}>
             <h3 style={{marginTop:0}}>📺 Control de pantallas de TV</h3>
-            <p className="muted">Estos botones solo cambian lo que aparece en la pantalla grande. Tu panel de administrador permanece igual.</p>
-            <button className="admin-button" disabled={g.status!=="lobby"||g.tv_screen==="rules"}
-              onClick={()=>rpc("set_tv_screen",{g:g.id,s:"rules"})}>📖 Mostrar reglas</button>
-            <button className="admin-button" disabled={!g.question_id||g.tv_screen==="question"}
-              onClick={()=>rpc("set_tv_screen",{g:g.id,s:"question"})}>🎯 Mostrar pregunta</button>
-            {["duel","play","steal","round_end","finished"].includes(g.phase)&&
-              <button className="admin-button" disabled={g.tv_screen==="game"}
-                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>🎮 Mostrar juego</button>}
-             {g.phase==="question"&&g.round_no>1&&
-              <button className="admin-button gold" onClick={()=>rpc("start_round_duel",{g:g.id})}>⚔️ Iniciar duelo · capitanes sorteados</button>}
-            {g.phase==="captain_vote"&&<>
-              <button className="admin-button gold" disabled={captains.length<2||g.tv_screen!=="vote"}
-                onClick={()=>rpc("close_captain_vote",{g:g.id})}>🔒 Cerrar votación y revelar capitanes</button>
-            </>}
-            <p className="muted" style={{marginBottom:0}}>
-              Pantalla actual: <b>{{waiting:"Sala de espera",rules:"Reglas",vote:"Votación",captains:"Revelación",question:"Pregunta",game:"Concurso"}[g.tv_screen]||g.tv_screen}</b>
+            <p className="muted">Estos controles solo cambian la pantalla grande. Tu panel de administrador permanece igual y puedes seguir validando respuestas, registrando errores y controlando la partida.</p>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+              <button className="admin-button" disabled={g.status!=="lobby"||g.tv_screen==="waiting"}
+                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"waiting"})}>📲 Mostrar QR / sala de espera</button>
+              <button className="admin-button" disabled={g.status!=="lobby"||g.tv_screen==="rules"}
+                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"rules"})}>📖 Mostrar reglas</button>
+              {g.phase==="captain_vote"&&captains.length<2&&
+                <button className="admin-button" disabled={g.tv_screen==="vote"}
+                  onClick={()=>rpc("set_tv_screen",{g:g.id,s:"vote"})}>🗳️ Mostrar votación</button>}
+              {g.phase==="captain_vote"&&captains.length>=2&&<>
+                <button className="admin-button" disabled={g.tv_screen==="captains"}
+                  onClick={()=>rpc("set_tv_screen",{g:g.id,s:"captains"})}>👑 Mostrar capitanes</button>
+                <button className="admin-button gold" onClick={()=>rpc("close_captain_vote",{g:g.id})}>🔒 Cerrar votación y revelar capitanes</button>
+              </>}
+              <button className="admin-button" disabled={!g.question_id||g.tv_screen==="question"}
+                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"question"})}>🎯 Mostrar pregunta</button>
+              {g.phase==="question"&&g.round_no>1&&
+                <button className="admin-button gold" onClick={()=>rpc("start_round_duel",{g:g.id})}>⚔️ Iniciar duelo · capitanes sorteados</button>}
+              {g.phase==="duel"&&
+                <button className="admin-button" disabled={g.tv_screen==="game"}
+                  onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>⚔️ Mostrar duelo</button>}
+              {g.phase==="play"&&
+                <button className="admin-button" disabled={g.tv_screen==="game"}
+                  onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>🎮 Mostrar concurso / turno</button>}
+              {g.phase==="steal"&&
+                <button className="admin-button gold" disabled={g.tv_screen==="game"}
+                  onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>🚨 Mostrar robo de puntos</button>}
+              {g.phase==="round_end"&&
+                <button className="admin-button" disabled={g.tv_screen==="game"}
+                  onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>📊 Mostrar resultados de ronda</button>}
+              {g.phase==="finished"&&
+                <button className="admin-button gold" disabled={g.tv_screen==="game"}
+                  onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>🏆 Mostrar pantalla final</button>}
+            </div>
+            <p className="muted" style={{marginBottom:0,marginTop:12}}>
+              Pantalla actual: <b>{{waiting:"QR / Sala de espera",rules:"Reglas",vote:"Votación",captains:"Revelación de capitanes",question:"Pregunta",game:g.phase==="steal"?"Robo de puntos":g.phase==="round_end"?"Resultados de ronda":g.phase==="finished"?"Final del concurso":g.phase==="duel"?"Duelo":"Concurso"}[g.tv_screen]||g.tv_screen}</b>
               {g.phase==="captain_vote"&&captains.length<2?" · Esperando que ambos equipos terminen de votar.":""}
             </p>
           </section>

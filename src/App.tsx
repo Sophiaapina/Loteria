@@ -1703,7 +1703,6 @@ export function Board(){
         .tv-participants {grid-template-columns:1fr}
       }
 
-    `}
       /* Modo de una sola vista para MacBook y pantallas HDMI: el tablero usa el alto visible. */
       @media (min-width:700px) and (max-height:1100px){
         .tv-screen{height:100vh;height:100svh;min-height:0;overflow:hidden;padding:clamp(7px,1vh,14px);gap:clamp(5px,0.8vh,10px)}
@@ -1758,7 +1757,7 @@ export function Board(){
         .tv-team{padding:5px}
         .tv-score{font-size:1.35rem}
       }
-</style>
+    `}</style>
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}

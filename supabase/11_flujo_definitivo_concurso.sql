@@ -315,6 +315,9 @@ begin
   if s='waiting' and gm.status<>'lobby' then
     raise exception 'La sala de espera ya terminó';
   end if;
+  if s='rules' and gm.status<>'lobby' then
+    raise exception 'Las reglas solo se muestran antes de iniciar el concurso';
+  end if;
   if s='question' and gm.question_id is null then
     raise exception 'Primero selecciona una pregunta';
   end if;

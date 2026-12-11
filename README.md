@@ -2,7 +2,7 @@
 
 1. Supabase: activa Authentication → Anonymous sign-ins.
 2. En el SQL Editor ejecuta, en este orden:
-   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql`, `4_premios.sql`, `5_control_pantallas_votacion.sql`, `6_capitanes_aleatorios_final_ruido.sql` y `7_tv_show_2_0.sql` (en ese orden).
+   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql`, `4_premios.sql`, `5_control_pantallas_votacion.sql`, `6_capitanes_aleatorios_final_ruido.sql` y `7_tv_show_2_0.sql` y `8_audio_show_control.sql` (en ese orden).
 3. `cp .env.example .env` y llena URL y anon key. `npm i && npm run dev`.
 4. Rutas: Admin `/?c=CODIGO` · Jugadores `/play?c=CODIGO` · TV `/board?c=CODIGO`.
 5. Despliegue: GitHub Pages (workflow en `.github/workflows/static.yml`, `base: "/Loteria/"`).
@@ -21,3 +21,12 @@ los ganadores, los premios por persona y los créditos. Botón "🎬 VER VIDEO F
 - Diseño de TV estilo concurso clásico, con tablero ancho y sin columna lateral desproporcionada.
 
 Después de aplicar las migraciones anteriores, ejecuta `supabase/7_tv_show_2_0.sql` en Supabase SQL Editor.
+
+
+## Versión 2.1 · Audio de concurso
+- Motor de audio original con efectos sintetizados: timbre, acierto, X, robo, redoble, fanfarria, aplausos, suspenso, cuenta regresiva y victoria.
+- Cabina del presentador para disparar efectos sincronizados en la TV.
+- Control de volumen y silencio desde la pantalla de TV.
+- Señales sonoras para las últimas cinco cuentas del turno.
+- Animación de entrada de equipos y revelación de respuestas.
+- La migración 8 es aditiva y no requiere volver a ejecutar las migraciones anteriores.

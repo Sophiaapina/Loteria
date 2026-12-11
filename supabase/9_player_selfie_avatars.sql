@@ -54,7 +54,7 @@ as $$
 begin
   if p_url is null or length(p_url) > 2048
      or p_url not like '%/storage/v1/object/public/player-avatars/%'
-     or p_url not like '%/player-avatars/' || auth.uid()::text || '/%' then
+     or p_url not like ('%/player-avatars/' || auth.uid()::text || '/%') then
     raise exception 'Imagen de perfil no válida';
   end if;
 

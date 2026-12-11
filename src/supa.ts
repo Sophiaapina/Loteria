@@ -31,13 +31,14 @@ export function useGame(code: string) {
 
       if (!g) return;
 
-      const [t, p, r, b, c, v] = await Promise.all([
+      const [t, p, r, b, c, v, rx] = await Promise.all([
         sb.from("teams").select("*").eq("game_id", g.id).order("idx"),
         sb.from("players").select("*").eq("game_id", g.id).order("team_idx").order("turn_order"),
         sb.from("revealed").select("*").eq("game_id", g.id).eq("round_no", g.round_no).order("rank"),
         sb.from("buzzes").select("*").eq("game_id", g.id).order("at", { ascending: false }).limit(1),
         sb.from("captains").select("*").eq("game_id", g.id).eq("round_no", g.round_no),
-        sb.from("captain_votes").select("*").eq("game_id", g.id).eq("round_no", g.round_no)
+        sb.from("captain_votes").select("*").eq("game_id", g.id).eq("round_no", g.round_no),
+        sb.from("game_reactions").select("id,reaction,player_name,created_at").eq("game_id",g.id).order("created_at",{ascending:false}).limit(6)
       ]);
 
       // Al terminar la partida cargamos también el historial para los premios.
@@ -61,6 +62,7 @@ export function useGame(code: string) {
         b: b.data?.[0],
         c: c.data || [],
         v: v.data || [],
+        rx: rx.data || [],
         e,
         tp,
         d

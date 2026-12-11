@@ -337,7 +337,7 @@ export function Admin(){
                 <span className="muted">{q.active?"Activa":"Desactivada"}</span>
               </div>
               <div>
-                <button className="admin-button gold" disabled={!q.active||g.status==="finished"}
+                <button className="admin-button gold" disabled={!q.active||g.status!=="playing"||!["lobby","round_end"].includes(g.phase)}
                   onClick={()=>rpc("prepare_round",{g:g.id,q:q.id})}>Mostrar pregunta</button>
                 <button className="admin-button" onClick={()=>toggle(q)}>{q.active?"Desactivar":"Activar"}</button>
                 <button className="admin-button red" onClick={()=>del(q)}>🗑</button>

@@ -514,12 +514,15 @@ export function Play({uid}:{uid:string}){
     if(selfieFile&&selfieFile.size>8*1024*1024)return alert("La foto debe pesar menos de 8 MB.");
     if(selfieFile&&!selfieFile.type.startsWith("image/"))return alert("Selecciona una imagen válida.");
     setUploadingSelfie(true);
+    let joined=false;
     try{
       const {data:game,error:gameError}=await sb.from("games").select("id").eq("code",k.trim()).maybeSingle();
       if(gameError)throw gameError;
       if(!game)return alert("No encontramos esa sala. Revisa el código.");
       const {error}=await sb.rpc("join_game",{p_code:k.trim(),p_name:n.trim()});
       if(error)throw error;
+      joined=true;
+      setC(k.trim());
       if(selfieFile){
         const photo=await resizeSelfie(selfieFile);
         const path=`${uid}/${game.id}/avatar.jpg`;
@@ -529,9 +532,8 @@ export function Play({uid}:{uid:string}){
         const {error:saveError}=await sb.rpc("set_player_avatar",{g:game.id,p_url:data.publicUrl+"?v="+Date.now()});
         if(saveError)throw saveError;
       }
-      setC(k.trim());
     }catch(error:any){
-      alert("No se pudo completar tu entrada: "+(error?.message||"inténtalo de nuevo"));
+      alert((joined?"Entraste a la partida, pero no se pudo guardar tu foto: ":"No se pudo completar tu entrada: ")+(error?.message||"inténtalo de nuevo"));
     }finally{setUploadingSelfie(false);}
   };
 

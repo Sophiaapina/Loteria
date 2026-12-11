@@ -335,7 +335,7 @@ export function Admin(){
           <div className="admin-grid">
             {[
               ["applause","👏 Aplausos"],["fanfare","🎺 Fanfarrias"],["suspense","😬 Suspenso"],
-              ["drum","🥁 Redoble"],["captainIntro","👑 Entrada de capitanes"],["duelIntro","⚔️ Inicio del duelo"],
+              ["drum","🥁 Redoble"],["teamIntro","🏆 Entrada de equipos"],["captainIntro","👑 Entrada de capitanes"],["duelIntro","⚔️ Inicio del duelo"],
               ["answer","✨ Respuesta correcta"],["strike","❌ Error / X"],["steal","🚨 Robo de puntos"],
               ["roundEnd","🏁 Fin de ronda"],["laugh","😂 Risas"],["victory","🏆 Victoria"]
             ].map(([kind,label])=><button key={kind} className="admin-button" onClick={()=>sendShowSound(kind)}>{label}</button>)}
@@ -953,11 +953,11 @@ export function Board(){
     ?`${location.origin}${import.meta.env.BASE_URL}play?c=${g.code}`
     :"";
 
-  const playPattern=(kind:string)=>audioRef.current?.play(kind);
+  const playPattern=(kind:string)=>{if(soundOn)audioRef.current?.play(kind);};
 
   useEffect(()=>{
-    audioRef.current?.setVolume(soundVolume);
-  },[soundVolume]);
+    audioRef.current?.setVolume(soundOn?soundVolume:0);
+  },[soundVolume,soundOn]);
 
   const enableSound=async()=>{
     try{
@@ -1005,7 +1005,8 @@ export function Board(){
       buzzRound:b?.round_no,
       duelOpen:g.duel_open,
       winner:g.winner_team,
-      player:g.current_player
+      player:g.current_player,
+      status:g.status
     };
 
     const previous=previousRef.current;
@@ -1016,6 +1017,7 @@ export function Board(){
     }
 
     if(soundOn){
+      if(previous.status!=="playing"&&current.status==="playing")playPattern("teamIntro");
       if(current.round!==previous.round){
         playPattern("start");
       }
@@ -1053,6 +1055,7 @@ export function Board(){
     g?.strikes,
     g?.duel_open,
     g?.winner_team,
+    g?.status,
     r.length,
     b?.player_id,
     b?.round_no,
@@ -1131,6 +1134,11 @@ export function Board(){
         gap:18px;
       }
       .tv-screen *{box-sizing:border-box}
+      .tv-answer:not(.hidden){animation:tvAnswerReveal .62s cubic-bezier(.18,.9,.3,1.25) both}
+      @keyframes tvAnswerReveal{0%{opacity:.25;transform:perspective(600px) rotateX(65deg) scale(.86)}70%{opacity:1;transform:perspective(600px) rotateX(-7deg) scale(1.035)}100%{transform:perspective(600px) rotateX(0) scale(1)}}
+      .tv-participant-team{animation:tvTeamEnter .65s cubic-bezier(.2,.9,.3,1.2) both}
+      .tv-participant-team:nth-child(2){animation-delay:.18s}
+      @keyframes tvTeamEnter{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
       .tv-screen.noise-flash{animation:tvCrowdShake .48s ease-in-out;filter:saturate(1.25)}
       @keyframes tvCrowdShake{
         0%,100%{transform:translateX(0) rotate(0)}
@@ -1475,9 +1483,12 @@ export function Board(){
         <div className="tv-subtitle">¡EL GRAN CONCURSO!</div>
         <button
           className={"tv-sound"+(soundOn?" enabled":"")}
-          onClick={enableSound}
+          onClick={()=>{
+            if(soundOn){setSoundOn(false);audioRef.current?.setVolume(0);}
+            else enableSound();
+          }}
         >
-          {soundOn?"🔊 SONIDO ACTIVADO":"🔇 ACTIVAR SONIDO"}
+          {soundOn?"🔊 SILENCIAR":"🔇 ACTIVAR SONIDO"}
         </button>
         <label style={{display:"inline-flex",alignItems:"center",gap:8,marginLeft:10,fontWeight:800}}>
           🔉 <input aria-label="Volumen de TV" type="range" min="0" max="1" step=".05"

@@ -1,7 +1,7 @@
 export type ShowSound =
   | "start" | "buzz" | "answer" | "strike" | "steal" | "victory"
   | "drum" | "noise" | "fanfare" | "timer" | "timeup"
-  | "captainIntro" | "duelIntro" | "roundEnd" | "applause" | "laugh" | "suspense";
+  | "captainIntro" | "teamIntro" | "duelIntro" | "roundEnd" | "applause" | "laugh" | "suspense";
 
 export function createGameAudio() {
   let context: AudioContext | null = null;
@@ -78,6 +78,7 @@ export function createGameAudio() {
     timer: at => note(1046,at,.12,"sine",.095),
     timeup: at => { note(880,at,.2,"square",.13,440); note(440,at+.22,.48,"sawtooth",.13,150); },
     captainIntro: at => { note(392,at,.22,"triangle",.12); note(523,at+.2,.22,"triangle",.13); note(659,at+.4,.4,"triangle",.15); noise(at+.4,.35,.06,1800); },
+    teamIntro: at => { note(392,at,.22,"triangle",.11); note(494,at+.2,.22,"triangle",.12); note(587,at+.4,.22,"triangle",.13); note(784,at+.62,.52,"triangle",.15); noise(at+.62,.5,.055,1600); },
     duelIntro: at => { for(let i=0;i<5;i++) note(150+i*22,at+i*.17,.13,"sawtooth",.1); note(784,at+.95,.35,"square",.13); },
     roundEnd: at => { note(784,at,.16,"triangle",.12); note(659,at+.18,.16,"triangle",.12); note(523,at+.36,.42,"triangle",.14); },
     applause: at => { for(let i=0;i<18;i++) noise(at+i*.075,.09,.085,900+Math.random()*1500); },

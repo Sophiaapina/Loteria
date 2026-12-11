@@ -946,7 +946,7 @@ export function Play({uid}:{uid:string}){
               </section>
             )}
 
-            {g?.phase==="captain_vote"&&(
+            {g?.phase==="captain_vote"&&g.tv_screen==="vote"&&(
               <section className="phone-card">
                 <h2>🗳️ Elige al capitán de tu equipo</h2>
                 <p>Todos los integrantes de tu equipo deben votar. Solo puedes votar una vez.</p>
@@ -966,6 +966,20 @@ export function Play({uid}:{uid:string}){
                     ))
                 }
                 <p>Votos de tu equipo: {votes.filter((x:any)=>x.team_idx===me?.team_idx).length}/{p.filter((x:any)=>x.team_idx===me?.team_idx).length}</p>
+              </section>
+            )}
+            {g?.phase==="captain_vote"&&g.tv_screen==="captains"&&(
+              <section className="phone-card" style={{textAlign:"center"}}>
+                <h2>👑 ¡Capitanes elegidos!</h2>
+                {captains.slice().sort((a:any,b:any)=>a.team_idx-b.team_idx).map((captain:any)=>{
+                  const player=p.find((x:any)=>x.id===captain.player_id);
+                  return <div key={captain.team_idx} style={{padding:12,margin:"10px 0",background:"#d9f6e5",borderRadius:14}}>
+                    {player?.avatar_url?<img src={player.avatar_url} alt={"Foto de "+player.name} style={{width:92,height:92,objectFit:"cover",borderRadius:"50%",border:"4px solid #e8b84c"}}/>:<div style={{fontSize:48}}>🍍</div>}
+                    <div style={{fontWeight:1000,fontSize:20}}>👑 {player?.name||"Capitán"}</div>
+                    <div>{t[captain.team_idx-1]?.name||"Equipo "+captain.team_idx}</div>
+                  </div>;
+                })}
+                <p>Espera a que el administrador muestre la primera pregunta.</p>
               </section>
             )}
 
@@ -1699,6 +1713,24 @@ export function Board(){
                   :`${count} de ${total} votos`}
                 </p>;
               })}
+            </section>
+          )}
+
+          {tvScreen==="captains"&&g.phase==="captain_vote"&&(
+            <section style={{width:"100%"}}>
+              <h2 className="tv-title" style={{fontSize:"clamp(2rem,5vw,4rem)"}}>👑 ¡ESTOS SON SUS CAPITANES!</h2>
+              <div className="tv-captain-reveal">
+                {captains.slice().sort((a:any,b:any)=>a.team_idx-b.team_idx).map((captain:any)=>{
+                  const player=p.find((x:any)=>x.id===captain.player_id);
+                  return <article className="tv-captain-card" key={captain.team_idx}>
+                    {player?.avatar_url?<img src={player.avatar_url} alt={"Foto de "+player.name}/>:<div className="tv-captain-photo-placeholder">🍍</div>}
+                    <p>CAPITÁN DEL {t[captain.team_idx-1]?.name||"EQUIPO "+captain.team_idx}</p>
+                    <h2>{player?.name||"Capitán"}</h2>
+                    <p>👑 {captain.vote_count} votos {captain.tie_broken?"· desempate":""}</p>
+                  </article>;
+                })}
+              </div>
+              <p className="tv-subtitle">¡LA PRIMERA PREGUNTA ESTÁ POR COMENZAR!</p>
             </section>
           )}
 

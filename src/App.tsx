@@ -1867,6 +1867,5 @@ export function Board(){
       <footer className="tv-footer">
         🍍 100 PIÑAS DIJERON · ¿CUÁL SERÁ LA RESPUESTA MÁS POPULAR?
       </footer>
-    </div>
-  </>;
+  </div>;
 }

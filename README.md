@@ -2,7 +2,7 @@
 
 1. Supabase: activa Authentication → Anonymous sign-ins.
 2. En el SQL Editor ejecuta, en este orden:
-   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql`, `4_premios.sql`, `5_control_pantallas_votacion.sql`, `6_capitanes_aleatorios_final_ruido.sql`, `7_tv_show_2_0.sql` y `8_audio_show_control.sql` (en ese orden).
+   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql`, `4_premios.sql`, `5_control_pantallas_votacion.sql`, `6_capitanes_aleatorios_final_ruido.sql`, `7_tv_show_2_0.sql`, `8_audio_show_control.sql` y `9_player_selfie_avatars.sql` (en ese orden).
 3. `cp .env.example .env` y llena URL y anon key. `npm i && npm run dev`.
 4. Rutas: Admin `/?c=CODIGO` · Jugadores `/play?c=CODIGO` · TV `/board?c=CODIGO`.
 5. Despliegue: GitHub Pages (workflow en `.github/workflows/static.yml`, `base: "/Loteria/"`).

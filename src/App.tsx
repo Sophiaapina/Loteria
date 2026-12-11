@@ -466,10 +466,19 @@ export function Play({uid}:{uid:string}){
   const myTeamCaptain=captains.find((x:any)=>x.team_idx===me?.team_idx);
   const [phoneSound,setPhoneSound]=useState(false);
   const [noiseFeedback,setNoiseFeedback]=useState(false);
+  const [reactionFeedback,setReactionFeedback]=useState("");
   const phoneAudio=useRef<ReturnType<typeof createGameAudio>|null>(null);
   const previousPhonePhase=useRef<string|null>(null);
 
   const phoneTone=(kind:string)=>phoneAudio.current?.play(kind);
+  const sendReaction=async(reaction:string)=>{
+    if(!g?.id)return;
+    const {data,error}=await sb.rpc("send_reaction",{g:g.id,reaction});
+    if(error){alert("No se pudo enviar la reacción: "+error.message);return;}
+    if(data!==true){alert("Las reacciones están disponibles cuando la partida está en curso y ya entraste como jugador.");return;}
+    setReactionFeedback(reaction);
+    window.setTimeout(()=>setReactionFeedback(current=>current===reaction?"":current),700);
+  };
 
   const enablePhoneSound=async()=>{
     try{
@@ -547,7 +556,10 @@ export function Play({uid}:{uid:string}){
       tapsPending.current.n+=1;
       tapsPending.current.r+=1;
       if(navigator.vibrate)navigator.vibrate([45,35,85,35,130]);
-      rpc("make_noise",{g:g.id});
+      sb.rpc("make_noise",{g:g.id}).then(({error,data})=>{
+        if(error)alert("No se pudo hacer ruido: "+error.message);
+        else if(data!==true)console.info("La señal de ruido fue ignorada por las reglas de la partida o por el límite de frecuencia.");
+      });
       setNoiseFeedback(true);
       window.setTimeout(()=>setNoiseFeedback(false),480);
       return;
@@ -657,6 +669,8 @@ export function Play({uid}:{uid:string}){
         padding:19px;
       }
       .phone-player small {color:#b9d9ff;font-weight:bold;letter-spacing:2px}
+      .phone-reactions button.reaction-sent{transform:scale(1.18);filter:brightness(1.2);box-shadow:0 0 0 3px #ffd447}
+      .reaction-confirm{display:block;color:#ffd447;font-weight:900;margin-top:7px;letter-spacing:1px}
       .phone-player h2 {font-size:1.8rem;margin:8px 0;color:#ffd447}
       .phone-team {
         display:inline-block;
@@ -918,8 +932,9 @@ export function Play({uid}:{uid:string}){
 
             <section className="phone-reactions" aria-label="Reacciones de la audiencia">
               <small>¡ANIMA EL CONCURSO!</small>
-              <div>{["👏","😂","😱","🔥","📣"].map((reaction:string)=>
-                <button key={reaction} onClick={()=>rpc("send_reaction",{g:g.id,reaction})} aria-label={"Enviar reacción "+reaction}>{reaction}</button>)}</div>
+              <div>{["👏","😂","😱","🔥","📣"].map((reaction:string)=>(
+                <button key={reaction} className={reactionFeedback===reaction?"reaction-sent":""} onClick={()=>sendReaction(reaction)} aria-label={"Enviar reacción "+reaction}>{reaction}</button>))}</div>
+              {reactionFeedback&&<small className="reaction-confirm">¡REACCIÓN ENVIADA! {reactionFeedback}</small>}
             </section>
             <div className="phone-footer">
               🍍 100 PIÑAS DIJERON · ¡MUCHA SUERTE!

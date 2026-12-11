@@ -1189,6 +1189,9 @@ export function Board(){
         gap:18px;
       }
       .tv-screen *{box-sizing:border-box}
+      .tv-turn-avatar{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);object-fit:cover;border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a,0 0 40px #ffd44788;margin:8px auto 18px;display:block;background:white}
+      .tv-turn-avatar-placeholder{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a;margin:8px auto 18px;display:grid;place-items:center;font-size:clamp(4rem,8vw,7rem);background:#fff}
+      .tv-participant-photo{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffd447;background:#fff;flex-shrink:0}
       .tv-answer:not(.hidden){animation:tvAnswerReveal .62s cubic-bezier(.18,.9,.3,1.25) both}
       @keyframes tvAnswerReveal{0%{opacity:.25;transform:perspective(600px) rotateX(65deg) scale(.86)}70%{opacity:1;transform:perspective(600px) rotateX(-7deg) scale(1.035)}100%{transform:perspective(600px) rotateX(0) scale(1)}}
       .tv-participant-team{animation:tvTeamEnter .65s cubic-bezier(.2,.9,.3,1.2) both}

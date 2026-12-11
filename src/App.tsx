@@ -23,6 +23,26 @@ const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{
 const PH:any={lobby:"Sala de espera",question:"Pregunta en pantalla",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
 
 
+function FullscreenButton({className="admin-button"}:{className?:string}) {
+  const [active,setActive]=useState(!!document.fullscreenElement);
+  useEffect(()=>{
+    const sync=()=>setActive(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange",sync);
+    return()=>document.removeEventListener("fullscreenchange",sync);
+  },[]);
+  const toggle=async()=>{
+    try{
+      if(document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    }catch(error){
+      alert("No se pudo activar la pantalla completa. Inténtalo de nuevo desde el botón.");
+    }
+  };
+  return <button type="button" className={className} onClick={toggle}>
+    {active?"⤢ Salir de pantalla completa":"⛶ Pantalla completa"}
+  </button>;
+}
+
 export function Admin(){
   const [c,setC]=useState(qc());
   const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[]}=useGame(c);
@@ -268,7 +288,7 @@ export function Admin(){
           <div className="admin-brand">🍍 100 PIÑAS DIJERON</div>
           <div className="admin-sub">CENTRO DE CONTROL · ADMINISTRACIÓN</div>
         </div>
-        <span className="pill">PANEL DEL PRESENTADOR</span>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><span className="pill">PANEL DEL PRESENTADOR</span><FullscreenButton/></div>
       </header>
 
       {!g?
@@ -1773,6 +1793,7 @@ export function Board(){
           <button className="tv-sound enabled" style={{marginLeft:8}} onClick={()=>setShowFinal(true)}>
             🎬 VER VIDEO FINAL
           </button>}
+        <FullscreenButton className="tv-sound enabled"/>
       </header>
 
       {g.status==="lobby"&&tvScreen!=="rules" ? (

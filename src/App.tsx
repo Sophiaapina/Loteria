@@ -490,6 +490,8 @@ export function Admin(){
 export function Play({uid}:{uid:string}){
   const [c,setC]=useState(qc());
   const [n,setN]=useState("");
+  const [selfieFile,setSelfieFile]=useState<File|null>(null);
+  const [selfiePreview,setSelfiePreview]=useState("");
 
   const [uploadingSelfie,setUploadingSelfie]=useState(false);
   const [k,setK]=useState(c);

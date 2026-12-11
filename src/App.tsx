@@ -1222,7 +1222,7 @@ export function Board(){
     b?.round_no===g.round_no&&
     !!duelPlayer;
 
-  return <>
+  return <div className="tv-screen">
     <style>{`
       .tv-screen{
         min-height:100vh;

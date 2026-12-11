@@ -965,7 +965,7 @@ export function Board(){
       audioRef.current.setVolume(soundVolume);
       await audioRef.current.enable();
       setSoundOn(true);
-      playPattern("start");
+      audioRef.current.play("start");
     }catch(e){
       alert("No se pudo activar el sonido en este navegador.");
     }
@@ -977,7 +977,8 @@ export function Board(){
     if(pulse===crowdRef.current)return;
     crowdRef.current=pulse;
     setCrowdReaction(g?.crowd_kind||"👏");
-    if(soundOn)playPattern("noise");
+    const reactionSounds:any={"👏":"applause","😂":"laugh","😱":"suspense","🔥":"fanfare","📣":"noise"};
+    if(soundOn)playPattern(reactionSounds[g?.crowd_kind]||"noise");
     const timer=window.setTimeout(()=>setCrowdReaction(""),900);
     return ()=>window.clearTimeout(timer);
   },[g?.crowd_pulse,g?.crowd_kind,soundOn]);
@@ -1006,7 +1007,8 @@ export function Board(){
       duelOpen:g.duel_open,
       winner:g.winner_team,
       player:g.current_player,
-      status:g.status
+      status:g.status,
+      screen:g.tv_screen
     };
 
     const previous=previousRef.current;
@@ -1018,6 +1020,7 @@ export function Board(){
 
     if(soundOn){
       if(previous.status!=="playing"&&current.status==="playing")playPattern("teamIntro");
+      if(current.screen!==previous.screen&&current.screen==="question")playPattern("suspense");
       if(current.round!==previous.round){
         playPattern("start");
       }
@@ -1056,6 +1059,7 @@ export function Board(){
     g?.duel_open,
     g?.winner_team,
     g?.status,
+    g?.tv_screen,
     r.length,
     b?.player_id,
     b?.round_no,

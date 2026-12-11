@@ -1050,11 +1050,10 @@ export function Play({uid}:{uid:string}){
 
 
 export function Board(){
-  const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[],e:events=[],tp:taps=[],d:duels=[]}=useGame(qc());
+  const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[],e:events=[],tp:taps=[],d:duels=[],rx:reactions=[]}=useGame(qc());
   const tvScreen=g?.tv_screen||(g?.status==="lobby"?"waiting":g?.phase==="captain_vote"?"vote":"game");
   const [soundOn,setSoundOn]=useState(false);
   const [noiseFlash,setNoiseFlash]=useState(false);
-  const [crowdReaction,setCrowdReaction]=useState("");
   const crowdRef=useRef<number|null>(null);
   const noiseRef=useRef<number|null>(null);
   const [clock,setClock]=useState(Date.now());
@@ -1095,11 +1094,8 @@ export function Board(){
     if(crowdRef.current===null){crowdRef.current=pulse;return;}
     if(pulse===crowdRef.current)return;
     crowdRef.current=pulse;
-    setCrowdReaction(g?.crowd_kind||"👏");
     const reactionSounds:any={"👏":"applause","😂":"laugh","😱":"suspense","🔥":"fanfare","📣":"noise"};
     if(soundOn)playPattern(reactionSounds[g?.crowd_kind]||"noise");
-    const timer=window.setTimeout(()=>setCrowdReaction(""),900);
-    return ()=>window.clearTimeout(timer);
   },[g?.crowd_pulse,g?.crowd_kind,soundOn]);
 
   useEffect(()=>{
@@ -1260,6 +1256,12 @@ export function Board(){
 
       /* Rediseño de transmisión: escenario limpio, compacto y legible a distancia. */
       .tv-screen{padding:clamp(12px,2vw,28px);gap:clamp(10px,1.4vw,18px);background:radial-gradient(ellipse at 50% -15%,#376b4b 0%,#1d4938 48%,#102d25 100%);color:#fff8e8;overflow-x:hidden}
+      .tv-reaction-feed{position:fixed;right:clamp(10px,1.8vw,24px);bottom:clamp(10px,1.8vw,24px);z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:7px;max-width:min(300px,42vw);pointer-events:none}
+      .tv-reaction-chip{display:flex;align-items:center;gap:9px;min-width:125px;max-width:100%;padding:7px 12px;border:1px solid #f4d477;border-radius:999px;background:#fff8e8;color:#174332;box-shadow:0 3px 0 #b88b3d,0 5px 14px #071d1666;animation:tvReactionIn .28s ease-out both}
+      .tv-reaction-emoji{font-size:1.35rem;line-height:1}
+      .tv-reaction-name{font-size:clamp(.72rem,1vw,.9rem);font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      @keyframes tvReactionIn{from{opacity:0;transform:translateX(18px) scale(.96)}to{opacity:1;transform:translateX(0) scale(1)}}
+      @media(max-width:600px){.tv-reaction-feed{max-width:55vw}.tv-reaction-chip{min-width:0;padding:6px 9px}}
       .tv-screen>header{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px clamp(12px,2vw,24px);border:1px solid #f4d47788;border-radius:16px;background:linear-gradient(100deg,#174332ee,#23543fee);box-shadow:0 5px 0 #0a251d,0 12px 30px #071d1666}
       .tv-title{font-size:clamp(1.35rem,2.5vw,2.5rem);line-height:1.05;color:#ffe28a;text-shadow:0 2px #8c5a1d;text-align:left}
       .tv-subtitle{display:none}
@@ -1646,7 +1648,14 @@ export function Board(){
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}
-      {crowdReaction&&<div className="tv-crowd-reaction" key={String(g.crowd_pulse)}>{crowdReaction}</div>}
+      {!!(Array.isArray(reactions)&&reactions.length)&&<aside className="tv-reaction-feed" aria-label="Reacciones de los participantes">
+        {reactions.slice(0,6).map((item:any)=>(
+          <div className="tv-reaction-chip" key={item.id}>
+            <span className="tv-reaction-emoji">{item.reaction}</span>
+            <span className="tv-reaction-name">{item.player_name}</span>
+          </div>
+        ))}
+      </aside>}
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
         <div className="tv-subtitle">¡EL GRAN CONCURSO!</div>

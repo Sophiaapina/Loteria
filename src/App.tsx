@@ -4,7 +4,7 @@ import {sb,useGame} from "./supa";
 import FinalShow from "./FinalShow";
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
-const PH:any={lobby:"Sala de espera",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
+const PH:any={lobby:"Sala de espera",question:"Pregunta en pantalla",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
 
 
 export function Admin(){
@@ -223,6 +223,26 @@ export function Admin(){
             <div className="stat"><span className="muted">Strikes</span><strong>{g.strikes} ✘</strong></div>
             <div className="stat"><span className="muted">Puntos de ronda</span><strong>{g.round_points}</strong></div>
           </div>
+          <section style={{padding:16,margin:"14px 0",background:"#102744",border:"1px solid #45617f",borderRadius:14}}>
+            <h3 style={{marginTop:0}}>📺 Control de pantallas de TV</h3>
+            <p className="muted">Estos botones solo cambian lo que aparece en la pantalla grande. Tu panel de administrador permanece igual.</p>
+            <button className="admin-button" disabled={g.tv_screen==="rules"}
+              onClick={()=>rpc("set_tv_screen",{g:g.id,s:"rules"})}>📖 Mostrar reglas</button>
+            <button className="admin-button" disabled={!g.question_id||g.tv_screen==="question"}
+              onClick={()=>rpc("set_tv_screen",{g:g.id,s:"question"})}>🎯 Mostrar pregunta</button>
+            {g.phase==="question"&&
+              <button className="admin-button gold" onClick={()=>rpc("open_captain_vote",{g:g.id})}>🗳️ Abrir votación</button>}
+            {g.phase==="captain_vote"&&<>
+              <button className="admin-button" disabled={g.tv_screen==="vote"}
+                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"vote"})}>🗳️ Mostrar votación</button>
+              <button className="admin-button gold" disabled={captains.length<2}
+                onClick={()=>rpc("close_captain_vote",{g:g.id})}>🔒 Cerrar votación y comenzar duelo</button>
+            </>}
+            <p className="muted" style={{marginBottom:0}}>
+              Pantalla actual: <b>{g.tv_screen==="rules"?"Reglas":g.tv_screen==="question"?"Pregunta":g.tv_screen==="vote"?"Votación":"Juego"}</b>
+              {g.phase==="captain_vote"&&captains.length<2?" · Esperando que ambos equipos terminen de votar.":""}
+            </p>
+          </section>
           {g.phase!=="lobby"&&<p>🎯 Turno: <b>{g.active_team?nm(g.active_team):"—"}</b> · {who(g.current_player)||"—"}</p>}
           {g.phase==="captain_vote"&&<div style={{padding:14,background:"#102744",borderRadius:12}}>
             <h3>🗳️ Votación de capitanes</h3>
@@ -318,7 +338,7 @@ export function Admin(){
               </div>
               <div>
                 <button className="admin-button gold" disabled={!q.active||g.status==="finished"}
-                  onClick={()=>rpc("start_round",{g:g.id,q:q.id})}>Usar</button>
+                  onClick={()=>rpc("prepare_round",{g:g.id,q:q.id})}>Mostrar pregunta</button>
                 <button className="admin-button" onClick={()=>toggle(q)}>{q.active?"Desactivar":"Activar"}</button>
                 <button className="admin-button red" onClick={()=>del(q)}>🗑</button>
               </div>
@@ -815,6 +835,7 @@ export function Play({uid}:{uid:string}){
 
 export function Board(){
   const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[],e:events=[],tp:taps=[],d:duels=[]}=useGame(qc());
+  const tvScreen=g?.tv_screen||(g?.phase==="captain_vote"?"vote":g?.phase==="lobby"?"rules":"game");
   const [soundOn,setSoundOn]=useState(false);
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{
@@ -1357,12 +1378,12 @@ export function Board(){
           ))}
         </div>
       )}
-      {g.status!=="lobby"&&g.phase==="lobby"&&(
+      {tvScreen==="rules"&&(
         <section className="tv-start-banner">
           <div className="tv-start-pineapple">🍍</div>
           <div className="tv-start-kicker">¡ATENCIÓN, CONCURSANTES!</div>
-          <h2>¡LA PARTIDA HA COMENZADO!</h2>
-          <p>¡Estas son las reglas para ganar!</p>
+          <h2>{g.status==="lobby"?"¡BIENVENIDOS A 100 PIÑAS DIJERON!":"¡LA PARTIDA HA COMENZADO!"}</h2>
+          <p>{g.status==="lobby"?"Conozcan las reglas antes de comenzar.":"¡Estas son las reglas para ganar!"}</p>
           <div style={{
             display:"grid",
             gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",
@@ -1373,7 +1394,7 @@ export function Board(){
             textAlign:"left"
           }}>
             {[
-              ["1","🗳️ ELIGAN A SU CAPITÁN","Cada equipo vota desde sus celulares. El más votado será su representante."],
+              ["1","🗳️ ELIGAN A SU CAPITÁN","Después de mostrar la primera pregunta, el administrador abrirá la votación desde su panel."],
               ["2","⚔️ DUELO DE CAPITANES","Los dos capitanes compiten por el derecho de jugar. ¡Hay que estar atentos al timbre!"],
               ["3","🎯 ADIVINEN","El equipo responde por turnos. Cada jugador tiene 25 segundos y el administrador valida las respuestas."],
               ["4","✖️ TRES ERRORES","Al acumular tres errores, el equipo contrario tendrá una oportunidad de robar."],
@@ -1395,10 +1416,10 @@ export function Board(){
           </div>
         </section>
       )}
-      <div className="tv-layout">
+      <div className="tv-layout" style={{display:tvScreen==="rules"?"none":undefined}}>
         <main className="tv-main">
           <div className="tv-phase">
-            {PH[g.phase]}
+            {tvScreen==="question"?"PREGUNTA":tvScreen==="vote"?"VOTACIÓN DE CAPITANES":PH[g.phase]}
             {g.active_team&&` · ${t[g.active_team-1]?.name||""}`}
             {g.phase==="finished"&&(g.winner_team?` 🎉 ¡GANÓ ${t[g.winner_team-1]?.name||""}!`:" 🤝 ¡EMPATE!")}
           </div>
@@ -1409,7 +1430,7 @@ export function Board(){
               :g.question_text}
           </div>
 
-          {g.phase==="captain_vote"&&(
+          {tvScreen==="vote"&&g.phase==="captain_vote"&&(
             <section className="tv-duel-winner">
               <h2>🗳️ VOTACIÓN DE CAPITANES</h2>
               {t.map((team:any)=>{
@@ -1424,7 +1445,7 @@ export function Board(){
             </section>
           )}
 
-          {g.phase==="duel"&&(
+          {tvScreen==="game"&&g.phase==="duel"&&(
             <section className="tv-duel-winner">
               <h2>⚔️ DUELO DE CAPITANES</h2>
               {captains.map((x:any)=><p key={x.team_idx}>🏆 {t[x.team_idx-1]?.name}: <b>{p.find((y:any)=>y.id===x.player_id)?.name}</b></p>)}
@@ -1433,7 +1454,7 @@ export function Board(){
             </section>
           )}
 
-          {["play","steal"].includes(g.phase)&&(
+          {tvScreen==="game"&&["play","steal"].includes(g.phase)&&(
             <section className="tv-duel-winner">
               <h2>{g.phase==="steal"?"🚨 TURNO DE ROBO":"🎯 JUGADOR EN TURNO"}</h2>
               <div className="duel-name">{p.find((x:any)=>x.id===g.current_player)?.name||"—"}</div>
@@ -1458,7 +1479,7 @@ export function Board(){
             </section>
           )}
 
-          {showDuelWinner&&(
+          {tvScreen==="game"&&showDuelWinner&&(
             <div className="tv-duel-winner">
               <h2>🎉 ¡TENEMOS GANADOR!</h2>
               <div className="duel-name">
@@ -1469,7 +1490,7 @@ export function Board(){
             </div>
           )}
 
-          {g.phase!=="lobby"&&<>
+          {tvScreen==="game"&&!["lobby","question"].includes(g.phase)&&<>
             <div className="tv-answers">
               {slots.map((s:any,i:number)=>(
                 <div

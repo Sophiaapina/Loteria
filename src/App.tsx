@@ -233,8 +233,10 @@ export function Admin(){
             {["duel","play","steal","round_end","finished"].includes(g.phase)&&
               <button className="admin-button" disabled={g.tv_screen==="game"}
                 onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>🎮 Mostrar juego</button>}
-            {g.phase==="question"&&
-              <button className="admin-button gold" onClick={()=>rpc("open_captain_vote",{g:g.id})}>🗳️ Abrir votación</button>}
+            {g.phase==="question"&&g.round_no===1&&
+              <button className="admin-button gold" onClick={()=>rpc("open_captain_vote",{g:g.id})}>🗳️ Abrir votación inicial</button>}
+            {g.phase==="question"&&g.round_no>1&&
+              <button className="admin-button gold" onClick={()=>rpc("start_round_duel",{g:g.id})}>⚔️ Iniciar duelo · capitanes sorteados</button>}
             {g.phase==="captain_vote"&&<>
               <button className="admin-button" disabled={g.tv_screen==="vote"}
                 onClick={()=>rpc("set_tv_screen",{g:g.id,s:"vote"})}>🗳️ Mostrar votación</button>
@@ -269,6 +271,10 @@ export function Admin(){
           <button className="admin-button gold" onClick={()=>rpc("set_status",{g:g.id,s:g.status==="paused"?"playing":"paused"})}>
             {g.status==="paused"?"▶ Reanudar partida":"⏸ Pausar partida"}
           </button>
+          {g.status!=="finished"&&g.round_no>0&&
+            <button className="admin-button red" style={{marginTop:10}} onClick={()=>{
+              if(confirm("¿Finalizar la partida y comenzar el video final?"))rpc("finish_game",{g:g.id});
+            }}>🏁 Finalizar partida y comenzar video</button>}
         </section>
 
         <h2>🏆 Equipos y puntuaciones</h2>
@@ -380,6 +386,7 @@ export function Play({uid}:{uid:string}){
   const myVote=votes.find((x:any)=>x.voter_id===me?.id);
   const myTeamCaptain=captains.find((x:any)=>x.team_idx===me?.team_idx);
   const [phoneSound,setPhoneSound]=useState(false);
+  const [noiseFeedback,setNoiseFeedback]=useState(false);
   const phoneAudio=useRef<AudioContext|null>(null);
   const previousPhonePhase=useRef<string|null>(null);
 
@@ -474,9 +481,17 @@ export function Play({uid}:{uid:string}){
   };
   const pressBuzzer=()=>{
     if(!g||!me)return;
+    if(isRivalTurn){
+      tapsPending.current.n+=1;
+      tapsPending.current.r+=1;
+      if(navigator.vibrate)navigator.vibrate([45,35,85,35,130]);
+      rpc("make_noise",{g:g.id});
+      setNoiseFeedback(true);
+      window.setTimeout(()=>setNoiseFeedback(false),480);
+      return;
+    }
     if(g.status==="playing"){
       tapsPending.current.n+=1;
-      if(isRivalTurn)tapsPending.current.r+=1;
       if(navigator.vibrate)navigator.vibrate(on?30:10);
     }
     if(on)rpc("buzz",{g:g.id});
@@ -650,6 +665,18 @@ export function Play({uid}:{uid:string}){
       .phone-buzzer.ready {
         animation:phone-pulse 1.3s infinite;
       }
+      .phone-buzzer.noise-ready{
+        background:linear-gradient(135deg,#ff8a3d,#e8508a 58%,#a92867);
+        color:#fff;
+        border:4px solid #ffe38b;
+        box-shadow:0 9px 0 #79264f,0 0 25px #ff8a3d88;
+        animation:phone-noise-ready .8s ease-in-out infinite alternate;
+      }
+      .phone-buzzer.noise-flash{filter:brightness(1.45);transform:scale(1.04) rotate(-1deg)}
+      @keyframes phone-noise-ready{
+        from{transform:scale(1);filter:saturate(1)}
+        to{transform:scale(1.025);filter:saturate(1.5) brightness(1.12)}
+      }
       @keyframes phone-pulse {
         0%,100% {filter:brightness(1);transform:scale(1)}
         50% {filter:brightness(1.2);transform:scale(1.025)}
@@ -816,10 +843,11 @@ export function Play({uid}:{uid:string}){
             </div>
 
             <button
-              className={"phone-buzzer"+(on?" ready":" idle")}
+              className={"phone-buzzer"+(on?" ready":isRivalTurn?" noise-ready":" idle")+(noiseFeedback?" noise-flash":"")}
               onClick={pressBuzzer}
             >
               {on?<>¡PULSA!<br/>🔴</>:
+                isRivalTurn?<>📣 ¡HAZ RUIDO!<br/>🎉</>:
                 g?.phase==="finished"?"🏆 FIN DEL JUEGO":
                 g?.status==="paused"?"⏸ EN PAUSA":
                 "ESPERA…"}
@@ -840,6 +868,8 @@ export function Board(){
   const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[],e:events=[],tp:taps=[],d:duels=[]}=useGame(qc());
   const tvScreen=g?.tv_screen||(g?.phase==="captain_vote"?"vote":g?.phase==="lobby"?"rules":"game");
   const [soundOn,setSoundOn]=useState(false);
+  const [noiseFlash,setNoiseFlash]=useState(false);
+  const noiseRef=useRef<number|null>(null);
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{
     const timer=setInterval(()=>setClock(Date.now()),250);
@@ -864,6 +894,7 @@ export function Board(){
       steal:[[440,0,.15],[554,.16,.15],[440,.32,.15],[659,.48,.3]],
       victory:[[523,0,.2],[659,.2,.2],[784,.4,.2],[1046,.6,.5]],
       drum:Array.from({length:14},(_,i)=>[110+i*6,i*.12,.1]),
+      noise:[[180,0,.08],[280,.08,.08],[420,.16,.08],[560,.24,.16],[320,.42,.08],[480,.5,.14]],
       fanfare:[[523,0,.14],[523,.16,.14],[523,.32,.14],[698,.5,.45],[587,.98,.14],[698,1.14,.14],[880,1.3,.6]]
     };
 
@@ -894,6 +925,17 @@ export function Board(){
       alert("No se pudo activar el sonido en este navegador.");
     }
   };
+
+  useEffect(()=>{
+    const pulse=Number(g?.noise_pulse||0);
+    if(noiseRef.current===null){noiseRef.current=pulse;return;}
+    if(pulse===noiseRef.current)return;
+    noiseRef.current=pulse;
+    setNoiseFlash(true);
+    if(soundOn)playPattern("noise");
+    const timer=window.setTimeout(()=>setNoiseFlash(false),520);
+    return ()=>window.clearTimeout(timer);
+  },[g?.noise_pulse,soundOn]);
 
   useEffect(()=>{
     if(!g)return;
@@ -1007,6 +1049,14 @@ export function Board(){
         gap:18px;
       }
       .tv-screen *{box-sizing:border-box}
+      .tv-screen.noise-flash{animation:tvCrowdShake .48s ease-in-out;filter:saturate(1.25)}
+      @keyframes tvCrowdShake{
+        0%,100%{transform:translateX(0) rotate(0)}
+        15%{transform:translateX(-7px) rotate(-.25deg)}
+        35%{transform:translateX(7px) rotate(.25deg)}
+        55%{transform:translateX(-5px) rotate(-.15deg)}
+        75%{transform:translateX(5px) rotate(.15deg)}
+      }
       .tv-title{
         margin:0;
         font-size:clamp(2rem,4vw,4rem);
@@ -1213,6 +1263,8 @@ export function Board(){
       .tv-is-playing .tv-qr{
         display:none;
       }
+      /* El QR se oculta durante la partida: la zona principal debe ocupar todo el ancho. */
+      .tv-is-playing .tv-layout{grid-template-columns:minmax(0,1fr);}
       .tv-start-banner{
         max-width:1100px;
         margin:20px auto;
@@ -1334,7 +1386,7 @@ export function Board(){
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}
-    <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")}>
+    <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")+(noiseFlash?" noise-flash":"")}>
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
         <div className="tv-subtitle">¡EL GRAN CONCURSO!</div>
@@ -1397,7 +1449,7 @@ export function Board(){
             textAlign:"left"
           }}>
             {[
-              ["1","🗳️ ELIGAN A SU CAPITÁN","Después de mostrar la primera pregunta, el administrador abrirá la votación desde su panel."],
+              ["1","🗳️ ELIGAN A SU CAPITÁN","Solo se vota una vez, en la primera ronda. En las siguientes, los capitanes se sortean."],
               ["2","⚔️ DUELO DE CAPITANES","Los dos capitanes compiten por el derecho de jugar. ¡Hay que estar atentos al timbre!"],
               ["3","🎯 ADIVINEN","El equipo responde por turnos. Cada jugador tiene 25 segundos y el administrador valida las respuestas."],
               ["4","✖️ TRES ERRORES","Al acumular tres errores, el equipo contrario tendrá una oportunidad de robar."],
@@ -1419,7 +1471,7 @@ export function Board(){
           </div>
         </section>
       )}
-      <div className="tv-layout" style={{display:tvScreen==="rules"?"none":undefined}}>
+      <div className="tv-layout" style={{display:tvScreen==="rules"?"none":undefined,gridTemplateColumns:"minmax(0,1fr)"}}> 
         <main className="tv-main">
           <div className="tv-phase">
             {tvScreen==="question"?"PREGUNTA":tvScreen==="vote"?"VOTACIÓN DE CAPITANES":PH[g.phase]}

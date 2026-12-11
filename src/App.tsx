@@ -248,7 +248,6 @@ export function Admin(){
         .admin .admin-button{padding:12px;font-size:13px}
         .admin .qr-box{margin:auto}
       }
-    `}
       /* Ajuste de escritorio: más información útil en el primer vistazo, sin aplastar el contenido. */
       @media (min-width:900px) and (max-height:1100px){
         .admin{padding:12px}
@@ -280,7 +279,7 @@ export function Admin(){
         .admin .muted{font-size:11px}
         .admin .stat{padding:7px}
       }
-</style>
+    `}</style>
 
     <div className="admin-wrap">
       <header className="admin-header">

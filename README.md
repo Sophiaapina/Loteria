@@ -30,3 +30,10 @@ Después de aplicar las migraciones 1 a 6, ejecuta `supabase/7_tv_show_2_0.sql` 
 - Señales sonoras para las últimas cinco cuentas del turno.
 - Animación de entrada de equipos y revelación de respuestas.
 - La migración 8 es aditiva y no requiere volver a ejecutar las migraciones anteriores.
+
+
+## Corrección · Reacciones y botón de hacer ruido
+- Se separa el límite de frecuencia de las reacciones del límite del botón de hacer ruido, para que no se bloqueen entre sí.
+- El jugador recibe una confirmación visual al enviar una reacción.
+- Los errores de Supabase al enviar reacciones o ruido ahora se muestran para facilitar el diagnóstico.
+- Requiere ejecutar `supabase/10_reactions_noise_fix.sql` después de las migraciones anteriores.

@@ -134,7 +134,7 @@ as $$
 begin
   perform public.prepare_round(g,q);
 end;
-$;
+$$;
 
 -- Apertura explícita: antes de esta llamada los teléfonos no muestran opciones de voto.
 create or replace function public.open_captain_vote(g uuid)

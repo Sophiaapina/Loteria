@@ -2,7 +2,7 @@
 
 1. Supabase: activa Authentication → Anonymous sign-ins.
 2. En el SQL Editor ejecuta, en este orden:
-   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql` y `4_premios.sql`.
+   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql`, `4_premios.sql`, `5_control_pantallas_votacion.sql`, `6_capitanes_aleatorios_final_ruido.sql` y `7_tv_show_2_0.sql` (en ese orden).
 3. `cp .env.example .env` y llena URL y anon key. `npm i && npm run dev`.
 4. Rutas: Admin `/?c=CODIGO` · Jugadores `/play?c=CODIGO` · TV `/board?c=CODIGO`.
 5. Despliegue: GitHub Pages (workflow en `.github/workflows/static.yml`, `base: "/Loteria/"`).
@@ -11,3 +11,13 @@
 ## Final con premios
 Al terminar la partida, la TV (`/board`) reproduce un video animado con el marcador,
 los ganadores, los premios por persona y los créditos. Botón "🎬 VER VIDEO FINAL" para repetirlo.
+
+
+## Versión 2.0 · Estudio de televisión
+- Editor de preguntas con edición transaccional de respuestas.
+- Importación y exportación CSV del banco de preguntas.
+- Rondas normales, dobles y triples (configurables antes del duelo).
+- Reacciones de audiencia sincronizadas en la pantalla de TV.
+- Diseño de TV estilo concurso clásico, con tablero ancho y sin columna lateral desproporcionada.
+
+Después de aplicar las migraciones anteriores, ejecuta `supabase/7_tv_show_2_0.sql` en Supabase SQL Editor.

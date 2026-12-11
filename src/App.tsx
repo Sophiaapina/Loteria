@@ -1107,7 +1107,7 @@ export function Board(){
     noiseRef.current=pulse;
     setNoiseFlash(true);
     if(soundOn)playPattern("noise");
-    const timer=window.setTimeout(()=>setNoiseFlash(false),520);
+    const timer=window.setTimeout(()=>setNoiseFlash(false),1900);
     return ()=>window.clearTimeout(timer);
   },[g?.noise_pulse,soundOn]);
 
@@ -1240,7 +1240,7 @@ export function Board(){
     b?.round_no===g.round_no&&
     !!duelPlayer;
 
-  return <div className="tv-screen">
+  return <div className={"tv-screen"+(noiseFlash?" noise-flash":"")}>
     <style>{`
       .tv-screen{
         min-height:100vh;
@@ -1302,13 +1302,15 @@ export function Board(){
       .tv-participant-team{animation:tvTeamEnter .65s cubic-bezier(.2,.9,.3,1.2) both}
       .tv-participant-team:nth-child(2){animation-delay:.18s}
       @keyframes tvTeamEnter{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
-      .tv-screen.noise-flash{animation:tvCrowdShake .48s ease-in-out;filter:saturate(1.25)}
+      .tv-screen.noise-flash{animation:tvCrowdShake 1.9s cubic-bezier(.36,.07,.19,.97);filter:saturate(1.55) contrast(1.08)}
+      .tv-noise-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:5vw;background:#101b2ddd;backdrop-filter:blur(5px);pointer-events:none;animation:tvNoiseOverlay 1.9s ease-out both}
+      .tv-noise-banner{width:min(920px,96vw);padding:clamp(22px,5vw,58px) 24px;border:8px solid #fff0a6;border-radius:30px;background:repeating-linear-gradient(135deg,#a92345 0 24px,#d83c50 24px 48px);color:#fff8df;box-shadow:0 0 0 8px #173d2d,0 0 70px #ffca4b;transform:rotate(-2deg);text-align:center;font-size:clamp(2.1rem,7vw,6.5rem);font-weight:1000;line-height:1;text-shadow:0 5px #7d1833,0 0 22px #fff6}
+      .tv-noise-banner small{display:block;margin-top:18px;font-size:clamp(.9rem,2.5vw,1.8rem);letter-spacing:2px}
+      @keyframes tvNoiseOverlay{0%{opacity:0}8%,78%{opacity:1}100%{opacity:0}}
       @keyframes tvCrowdShake{
-        0%,100%{transform:translateX(0) rotate(0)}
-        15%{transform:translateX(-7px) rotate(-.25deg)}
-        35%{transform:translateX(7px) rotate(.25deg)}
-        55%{transform:translateX(-5px) rotate(-.15deg)}
-        75%{transform:translateX(5px) rotate(.15deg)}
+        0%,100%{transform:translate(0,0) rotate(0) scale(1)}
+        5%,25%,45%,65%,85%{transform:translate(-13px,4px) rotate(-.55deg) scale(1.012)}
+        15%,35%,55%,75%,95%{transform:translate(13px,-4px) rotate(.55deg) scale(1.012)}
       }
       .tv-title{
         margin:0;
@@ -1650,6 +1652,7 @@ export function Board(){
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}
+      {noiseFlash&&<div className="tv-noise-overlay" role="status" aria-live="assertive"><div className="tv-noise-banner">📣 ¡BASTA DE RUIDO!<small>¡EL PÚBLICO ESTÁ FUERA DE CONTROL!</small></div></div>}
       {!!(Array.isArray(reactions)&&reactions.length)&&<aside className="tv-reaction-feed" aria-label="Reacciones de los participantes">
         {reactions.slice(0,6).map((item:any)=>(
           <div className="tv-reaction-chip" key={item.id}>

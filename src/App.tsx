@@ -228,7 +228,39 @@ export function Admin(){
         .admin .admin-button{padding:12px;font-size:13px}
         .admin .qr-box{margin:auto}
       }
-    `}</style>
+    `}
+      /* Ajuste de escritorio: más información útil en el primer vistazo, sin aplastar el contenido. */
+      @media (min-width:900px) and (max-height:1100px){
+        .admin{padding:12px}
+        .admin .admin-wrap{max-width:1600px}
+        .admin .admin-header{margin-bottom:10px;gap:8px}
+        .admin .admin-card{padding:14px;margin-bottom:10px;border-radius:14px}
+        .admin h2{font-size:18px;margin-bottom:10px}
+        .admin h3{margin:5px 0}
+        .admin .admin-grid{gap:9px;margin-bottom:10px}
+        .admin .admin-row{gap:8px}
+        .admin .admin-button{padding:8px 11px;margin:3px 3px 3px 0;font-size:12px}
+        .admin .stat{padding:9px;min-width:90px}
+        .admin .stat strong{font-size:19px}
+        .admin .answer-button{padding:9px 11px;margin:3px 0}
+        .admin .player-line{padding:5px 0}
+        .admin .question-line{padding:8px 0;gap:7px}
+        .admin input,.admin textarea{padding:9px 11px;margin:4px 0 8px}
+        .admin textarea{min-height:105px}
+        .admin .room-code{font-size:34px}
+        .admin .qr-box{padding:7px}
+        .admin .admin-card section{padding:10px!important;margin:8px 0!important}
+      }
+      @media (min-width:1200px) and (max-height:900px){
+        .admin{padding:8px}
+        .admin .admin-card{padding:10px;margin-bottom:7px}
+        .admin .admin-header{margin-bottom:6px}
+        .admin .admin-grid{gap:7px;margin-bottom:7px}
+        .admin .admin-button{padding:6px 9px;font-size:11px}
+        .admin .muted{font-size:11px}
+        .admin .stat{padding:7px}
+      }
+</style>
 
     <div className="admin-wrap">
       <header className="admin-header">
@@ -1652,7 +1684,62 @@ export function Board(){
         .tv-participants {grid-template-columns:1fr}
       }
 
-    `}</style>
+    `}
+      /* Modo de una sola vista para MacBook y pantallas HDMI: el tablero usa el alto visible. */
+      @media (min-width:700px) and (max-height:1100px){
+        .tv-screen{height:100vh;height:100svh;min-height:0;overflow:hidden;padding:clamp(7px,1vh,14px);gap:clamp(5px,0.8vh,10px)}
+        .tv-screen>header{flex:0 0 auto;min-height:0;padding:6px 12px;gap:8px}
+        .tv-screen>header .tv-title{font-size:clamp(1.25rem,2.1vw,2rem)}
+        .tv-layout{flex:1 1 auto;min-height:0;overflow:hidden;gap:8px}
+        .tv-main{min-height:0;overflow:hidden;gap:clamp(5px,.8vh,9px);padding:clamp(7px,.9vw,13px)}
+        .tv-phase{font-size:clamp(.78rem,1.1vw,1.1rem);letter-spacing:1px}
+        .tv-round-question{padding:clamp(10px,1.6vh,20px);border-width:3px;border-radius:17px}
+        .tv-round-question .round-kicker{font-size:clamp(.8rem,1.4vw,1.2rem);letter-spacing:2px}
+        .tv-round-question h2{font-size:clamp(1.45rem,3.1vw,3rem);line-height:1.08;margin:clamp(7px,1vh,13px) 0}
+        .tv-round-question p{font-size:clamp(.85rem,1.25vw,1.15rem)}
+        .tv-duel-winner{padding:clamp(10px,1.5vh,18px)}
+        .tv-duel-winner h2{font-size:clamp(1.25rem,2.6vw,2.4rem)}
+        .tv-duel-winner p{font-size:clamp(.9rem,1.4vw,1.25rem);margin:4px 0}
+        .tv-turn-avatar,.tv-turn-avatar-placeholder{width:clamp(76px,12vh,125px);height:clamp(76px,12vh,125px);margin:4px auto 8px}
+        .tv-answers{min-height:0;gap:clamp(5px,.7vh,8px);align-content:center}
+        .tv-answer{height:clamp(38px,5.6vh,62px);min-height:0;padding:6px 10px;font-size:clamp(.82rem,1.25vw,1.2rem)}
+        .tv-strikes{min-height:clamp(20px,2.8vh,32px);font-size:clamp(1.4rem,2.6vw,2.4rem);letter-spacing:7px}
+        .tv-scoreboard{flex:0 0 auto;gap:7px}
+        .tv-team{padding:clamp(6px,.8vh,10px)}
+        .tv-team-name{font-size:clamp(.72rem,1vw,.98rem)}
+        .tv-score{font-size:clamp(1.4rem,2.4vw,2.25rem)}
+        .tv-team>div:last-child{font-size:.72rem}
+        .tv-footer{flex:0 0 auto;font-size:.62rem;letter-spacing:1px}
+        .tv-captain-reveal{margin:8px auto;gap:12px}
+        .tv-captain-card{padding:12px;border-width:3px}
+        .tv-captain-card img,.tv-captain-photo-placeholder{width:clamp(82px,13vh,145px);height:clamp(82px,13vh,145px);border-width:5px;margin-bottom:8px}
+        .tv-captain-card h2{font-size:clamp(1.2rem,2.4vw,2.2rem)}
+        .tv-captain-card p{font-size:clamp(.8rem,1.2vw,1.1rem)}
+        .tv-start-banner{margin:0 auto;padding:clamp(10px,1.4vh,17px);border-radius:16px}
+        .tv-start-pineapple{font-size:clamp(1.5rem,3vh,2.5rem)}
+        .tv-start-banner h2{font-size:clamp(1.25rem,2.6vw,2.4rem);margin:5px 0}
+        .tv-start-banner p{font-size:clamp(.85rem,1.2vw,1.1rem);margin:5px 0}
+        .tv-start-banner>div[style*="display: grid"]{gap:7px!important;margin-top:8px!important}
+        .tv-participants{gap:7px;margin:6px 0}
+        .tv-participant-team{padding:7px}
+        .tv-participant-team h3{font-size:.85rem;margin-bottom:5px}
+        .tv-participant{padding:5px 8px;font-size:.78rem}
+        .tv-participant-photo{width:25px;height:25px}
+        .tv-waiting-room{padding:10px;margin:6px 0}
+        .tv-waiting-room h2{margin-bottom:7px}
+        .tv-waiting-list{gap:6px}
+      }
+      @media (min-width:700px) and (max-height:760px){
+        .tv-screen{padding:5px;gap:4px}
+        .tv-screen>header{padding:4px 8px}
+        .tv-main{padding:6px;gap:4px}
+        .tv-round-question{padding:8px}
+        .tv-round-question h2{font-size:clamp(1.2rem,2.6vw,2.3rem);margin:5px 0}
+        .tv-answer{height:36px;padding:4px 8px}
+        .tv-team{padding:5px}
+        .tv-score{font-size:1.35rem}
+      }
+</style>
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}

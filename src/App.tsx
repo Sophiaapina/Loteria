@@ -1237,6 +1237,39 @@ export function Board(){
         gap:18px;
       }
       .tv-screen *{box-sizing:border-box}
+
+      /* Rediseño de transmisión: escenario limpio, compacto y legible a distancia. */
+      .tv-screen{padding:clamp(12px,2vw,28px);gap:clamp(10px,1.4vw,18px);background:radial-gradient(ellipse at 50% -15%,#376b4b 0%,#1d4938 48%,#102d25 100%);color:#fff8e8;overflow-x:hidden}
+      .tv-screen>header{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px clamp(12px,2vw,24px);border:1px solid #f4d47788;border-radius:16px;background:linear-gradient(100deg,#174332ee,#23543fee);box-shadow:0 5px 0 #0a251d,0 12px 30px #071d1666}
+      .tv-title{font-size:clamp(1.35rem,2.5vw,2.5rem);line-height:1.05;color:#ffe28a;text-shadow:0 2px #8c5a1d;text-align:left}
+      .tv-subtitle{display:none}
+      .tv-sound{padding:9px 14px;border-radius:999px;border-color:#f6d56c;background:#f7e8c7;color:#174332;font-size:12px;white-space:nowrap}
+      .tv-sound.enabled{background:#f5d36d;color:#173d2d}
+      .tv-screen>header label{display:none!important}
+      .tv-layout{width:100%;max-width:1600px;margin:0 auto;grid-template-columns:minmax(0,1fr)!important;gap:14px}
+      .tv-main{width:100%;gap:clamp(10px,1.5vw,18px);padding:clamp(10px,1.8vw,22px);border:1px solid #f4d47766;border-radius:20px;background:linear-gradient(145deg,#f8edda 0%,#f0dfbd 100%);color:#174332;box-shadow:0 8px 0 #0a251d,0 16px 35px #061c1555}
+      .tv-phase{color:#a64d68;font-size:clamp(.9rem,1.5vw,1.35rem);letter-spacing:2px;text-transform:uppercase}
+      .tv-question{padding:clamp(14px,2vw,25px);border:3px solid #e4b94e;border-radius:16px;background:linear-gradient(135deg,#1c563e,#123b2d);color:#fff4d9;font-size:clamp(1.2rem,2.5vw,2.4rem);line-height:1.18;box-shadow:0 5px 0 #9b742e}
+      .tv-duel-winner{padding:clamp(14px,2vw,24px);border:3px solid #e6bd55;border-radius:18px;background:linear-gradient(135deg,#fff0bd,#f5d77d);color:#214333;box-shadow:0 6px 0 #b78b37,0 12px 28px #72501e22}
+      .tv-duel-winner h2{color:#9d4564}.tv-duel-winner p{color:#214333}.tv-duel-winner .duel-name{color:#174332}
+      .tv-answers{gap:clamp(8px,1vw,14px)}
+      .tv-answer{min-height:clamp(48px,7vh,76px);padding:10px 16px;border:2px solid #d5ad48;border-radius:12px;background:linear-gradient(110deg,#246344,#174b36);color:#fff5df;box-shadow:0 4px 0 #a27a2f;font-size:clamp(.95rem,1.65vw,1.55rem)}
+      .tv-answer.hidden{border-color:#d9b653;background:linear-gradient(110deg,#24583e,#174330);color:#ffe28a}
+      .tv-points{color:#ffe28a}.tv-strikes{min-height:clamp(28px,4vh,44px);color:#c23e59;text-shadow:none}
+      .tv-scoreboard{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:2px}
+      .tv-team{padding:clamp(9px,1.3vw,15px);border:2px solid #d7b45a;border-radius:13px;border-bottom:4px solid #d7b45a;background:#fff8e8;color:#214333;box-shadow:0 3px 0 #c5a24b}
+      .tv-team:nth-child(1){background:linear-gradient(145deg,#fff1bd,#f3d77f)}
+      .tv-team:nth-child(2){background:linear-gradient(145deg,#ffe1e7,#efb6c4);border-color:#d77c9a}
+      .tv-team-name{font-size:clamp(.8rem,1.25vw,1.15rem);color:#214333}
+      .tv-score{font-size:clamp(1.65rem,3vw,2.8rem);color:#174332}
+      .tv-footer{color:#f8e9c7;font-size:clamp(.65rem,.9vw,.8rem);letter-spacing:1.5px;opacity:.85}
+      .tv-is-rules .tv-layout{display:none!important}
+      .tv-is-playing .tv-participants{display:none!important}.tv-is-playing .tv-layout{grid-template-columns:minmax(0,1fr)!important}.tv-is-playing .tv-qr{display:none!important}
+      .tv-is-lobby .tv-qr{background:#fff4dc;border:4px solid #e8c45d;box-shadow:0 8px 0 #0a251d,0 0 30px #f5d36d44}
+      .tv-is-lobby .tv-qr h3,.tv-is-lobby .tv-code{color:#174332}.tv-is-lobby .tv-qr p{color:#31533e}
+      .tv-participant-team,.tv-waiting-room{background:#174b36;border-color:#e5bf58}
+      @media(max-width:760px){.tv-screen{padding:10px}.tv-screen>header{justify-content:center}.tv-title{text-align:center}.tv-scoreboard{grid-template-columns:1fr 1fr}.tv-scoreboard .tv-team:last-child{grid-column:1/-1}}
+
       .tv-turn-avatar{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);object-fit:cover;border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a,0 0 40px #ffd44788;margin:8px auto 18px;display:block;background:white}
       .tv-turn-avatar-placeholder{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a;margin:8px auto 18px;display:grid;place-items:center;font-size:clamp(4rem,8vw,7rem);background:#fff}
       .tv-participant-photo{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffd447;background:#fff;flex-shrink:0}
@@ -1593,7 +1626,6 @@ export function Board(){
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}
-    <div className={"tv-screen "+(g.status==="lobby"&&tvScreen!=="rules"?"tv-is-lobby":g.status==="lobby"?"tv-is-starting":"tv-is-playing")+(tvScreen==="rules"?" tv-is-rules":"")+(noiseFlash?" noise-flash":"")}>
       {crowdReaction&&<div className="tv-crowd-reaction" key={String(g.crowd_pulse)}>{crowdReaction}</div>}
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
@@ -1695,9 +1727,6 @@ export function Board(){
             {g.phase==="finished"&&(g.winner_team?` 🎉 ¡GANÓ ${t[g.winner_team-1]?.name||""}!`:" 🤝 ¡EMPATE!")}
           </div>
 
-          {tvScreen!=="vote"&&tvScreen!=="captains"&&<div className="tv-question">
-            {g.phase==="lobby"?"¡PREPÁRENSE PARA JUGAR!":g.question_text}
-          </div>}
 
           {tvScreen==="vote"&&g.phase==="captain_vote"&&(
             <section className="tv-duel-winner">

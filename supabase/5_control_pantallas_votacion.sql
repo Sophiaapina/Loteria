@@ -5,6 +5,15 @@ begin;
 alter table public.games
   add column if not exists tv_screen text not null default 'rules';
 
+-- Conserva una vista coherente para partidas que ya existían al instalar la migración.
+update public.games
+set tv_screen = case
+  when phase = 'captain_vote' then 'vote'
+  when phase = 'question' then 'question'
+  when phase in ('lobby') then 'rules'
+  else 'game'
+end;
+
 alter table public.games
   drop constraint if exists games_tv_screen_check;
 alter table public.games
@@ -114,6 +123,18 @@ begin
   update public.games set tv_screen=s where id=g;
 end;
 $$;
+
+-- Mantener compatibilidad con clientes antiguos: start_round ahora solo prepara la pregunta.
+create or replace function public.start_round(g uuid, q uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  perform public.prepare_round(g,q);
+end;
+$;
 
 -- Apertura explícita: antes de esta llamada los teléfonos no muestran opciones de voto.
 create or replace function public.open_captain_vote(g uuid)
@@ -275,6 +296,7 @@ end;
 $$;
 
 grant execute on function public.prepare_round(uuid,uuid) to authenticated;
+grant execute on function public.start_round(uuid,uuid) to authenticated;
 grant execute on function public.set_tv_screen(uuid,text) to authenticated;
 grant execute on function public.open_captain_vote(uuid) to authenticated;
 grant execute on function public.close_captain_vote(uuid) to authenticated;

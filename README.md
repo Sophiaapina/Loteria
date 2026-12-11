@@ -20,7 +20,7 @@ los ganadores, los premios por persona y los créditos. Botón "🎬 VER VIDEO F
 - Reacciones de audiencia sincronizadas en la pantalla de TV.
 - Diseño de TV estilo concurso clásico, con tablero ancho y sin columna lateral desproporcionada.
 
-Después de aplicar las migraciones 1 a 6, ejecuta `supabase/7_tv_show_2_0.sql` y después `supabase/8_audio_show_control.sql` en Supabase SQL Editor. Para esta actualización, no vuelvas a ejecutar las migraciones 1 a 7 si ya están aplicadas.
+Después de aplicar las migraciones 1 a 6, ejecuta `supabase/7_tv_show_2_0.sql`, `supabase/8_audio_show_control.sql` y `supabase/9_player_selfie_avatars.sql` en Supabase SQL Editor. Para esta actualización, no vuelvas a ejecutar las migraciones 1 a 7 si ya están aplicadas.
 
 
 ## Versión 2.1 · Audio de concurso
@@ -37,3 +37,10 @@ Después de aplicar las migraciones 1 a 6, ejecuta `supabase/7_tv_show_2_0.sql` 
 - El jugador recibe una confirmación visual al enviar una reacción.
 - Los errores de Supabase al enviar reacciones o ruido ahora se muestran para facilitar el diagnóstico.
 - Requiere ejecutar `supabase/10_reactions_noise_fix.sql` después de las migraciones anteriores.
+
+
+## Personalización · Selfie al entrar
+- En el mismo formulario donde escribe el código y su nombre, cada participante puede elegir una foto antes de entrar.
+- La selfie se recorta automáticamente a 512 × 512 y se optimiza para subirla desde el celular.
+- La foto aparece en la sala de espera, junto al nombre en los equipos y en grande cuando esa persona tiene el turno en la TV.
+- La foto es opcional. Requiere ejecutar `supabase/9_player_selfie_avatars.sql` después de la migración 8.

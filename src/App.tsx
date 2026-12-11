@@ -5,6 +5,21 @@ import FinalShow from "./FinalShow";
 import {createGameAudio} from "./audio";
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
+const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{
+  const image=new Image(),objectUrl=URL.createObjectURL(file);
+  image.onload=()=>{
+    const size=512,canvas=document.createElement("canvas");
+    canvas.width=size;canvas.height=size;
+    const ctx=canvas.getContext("2d");
+    if(!ctx){URL.revokeObjectURL(objectUrl);reject(new Error("No se pudo procesar la foto"));return;}
+    const side=Math.min(image.naturalWidth,image.naturalHeight);
+    ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);
+    URL.revokeObjectURL(objectUrl);
+    canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("No se pudo preparar la foto")),"image/jpeg",.84);
+  };
+  image.onerror=()=>{URL.revokeObjectURL(objectUrl);reject(new Error("No se pudo abrir la imagen"));};
+  image.src=objectUrl;
+});
 const PH:any={lobby:"Sala de espera",question:"Pregunta en pantalla",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
 
 
@@ -458,6 +473,7 @@ export function Admin(){
 export function Play({uid}:{uid:string}){
   const [c,setC]=useState(qc());
   const [n,setN]=useState("");
+  const [uploadingSelfie,setUploadingSelfie]=useState(false);
   const [k,setK]=useState(c);
   const {g,t=[],p=[],c:captains=[],v:votes=[]}=useGame(c);
   const me=p.find((x:any)=>x.user_id===uid);
@@ -495,6 +511,28 @@ export function Play({uid}:{uid:string}){
       previousPhonePhase.current=g.phase;
     }
   },[g?.phase,g?.active_team,me?.team_idx,phoneSound]);
+
+  const uploadSelfie=async(event:any)=>{
+    const file=event.target.files?.[0] as File|undefined;
+    event.target.value="";
+    if(!file)return;
+    if(!file.type.startsWith("image/"))return alert("Selecciona una imagen.");
+    if(file.size>8*1024*1024)return alert("La foto debe pesar menos de 8 MB.");
+    if(!me||!g?.id)return alert("Primero entra a la partida.");
+    setUploadingSelfie(true);
+    try{
+      const photo=await resizeSelfie(file);
+      const path=`${uid}/${g.id}/avatar.jpg`;
+      const {error:uploadError}=await sb.storage.from("player-avatars").upload(path,photo,{upsert:true,contentType:"image/jpeg",cacheControl:"3600"});
+      if(uploadError)throw uploadError;
+      const {data}=sb.storage.from("player-avatars").getPublicUrl(path);
+      const photoUrl=data.publicUrl+"?v="+Date.now();
+      const {error:saveError}=await sb.rpc("set_player_avatar",{g:g.id,p_url:photoUrl});
+      if(saveError)throw saveError;
+    }catch(error:any){
+      alert("No se pudo guardar tu selfie: "+(error?.message||"inténtalo de nuevo"));
+    }finally{setUploadingSelfie(false);}
+  };
 
   const join=async()=>{
     if(!k.trim()||!n.trim()) return alert("Escribe el código y tu nombre");
@@ -657,6 +695,11 @@ export function Play({uid}:{uid:string}){
         padding:19px;
       }
       .phone-player small {color:#b9d9ff;font-weight:bold;letter-spacing:2px}
+      .phone-avatar{width:112px;height:112px;object-fit:cover;border-radius:50%;border:4px solid #ffd447;box-shadow:0 5px 18px #0005;background:#fff}
+      .phone-avatar-edit{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding:11px 16px;border-radius:25px;background:#e8508a;color:white;font-weight:900;cursor:pointer}
+      .tv-turn-avatar{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);object-fit:cover;border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a,0 0 40px #ffd44788;margin:8px auto 18px;display:block;background:white}
+      .tv-turn-avatar-placeholder{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a;margin:8px auto 18px;display:grid;place-items:center;font-size:clamp(4rem,8vw,7rem);background:#fff}
+      .tv-participant-photo{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffd447;background:#fff;flex-shrink:0}
       .phone-player h2 {font-size:1.8rem;margin:8px 0;color:#ffd447}
       .phone-team {
         display:inline-block;
@@ -796,7 +839,13 @@ export function Play({uid}:{uid:string}){
           <>
             <section className="phone-player">
               <small>¡BIENVENIDO AL CONCURSO!</small>
+              {me.avatar_url?<img className="phone-avatar" src={me.avatar_url} alt="Tu selfie"/>:<div className="phone-avatar" style={{display:"inline-grid",placeItems:"center",fontSize:52}}>🍍</div>}
               <h2>{me.name}</h2>
+              <label className="phone-avatar-edit">
+                {uploadingSelfie?"⏳ Guardando foto…":me.avatar_url?"📸 Cambiar mi selfie":"📸 Subir mi selfie"}
+                <input type="file" accept="image/*" capture="user" onChange={uploadSelfie} disabled={uploadingSelfie} style={{display:"none"}}/>
+              </label>
+              <small style={{display:"block",marginTop:8,letterSpacing:0}}>Recorte cuadrado automático · máximo 8 MB</small>
               <div className="phone-team">
                 {team||"Esperando equipo…"}
               </div>
@@ -1140,6 +1189,9 @@ export function Board(){
         gap:18px;
       }
       .tv-screen *{box-sizing:border-box}
+      .tv-turn-avatar{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);object-fit:cover;border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a,0 0 40px #ffd44788;margin:8px auto 18px;display:block;background:white}
+      .tv-turn-avatar-placeholder{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a;margin:8px auto 18px;display:grid;place-items:center;font-size:clamp(4rem,8vw,7rem);background:#fff}
+      .tv-participant-photo{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffd447;background:#fff;flex-shrink:0}
       .tv-answer:not(.hidden){animation:tvAnswerReveal .62s cubic-bezier(.18,.9,.3,1.25) both}
       @keyframes tvAnswerReveal{0%{opacity:.25;transform:perspective(600px) rotateX(65deg) scale(.86)}70%{opacity:1;transform:perspective(600px) rotateX(-7deg) scale(1.035)}100%{transform:perspective(600px) rotateX(0) scale(1)}}
       .tv-participant-team{animation:tvTeamEnter .65s cubic-bezier(.2,.9,.3,1.2) both}
@@ -1513,7 +1565,7 @@ export function Board(){
           <div className="tv-waiting-list">
             {p.map((player:any)=>(
               <div className="tv-participant" key={player.id}>
-                <span className={"tv-participant-dot"+(player.connected?" online":"")}></span>
+                {player.avatar_url?<img className="tv-participant-photo" src={player.avatar_url} alt={"Foto de "+player.name}/>:<span className={"tv-participant-dot"+(player.connected?" online":"")}></span>}
                 {player.name}
               </div>
             ))}
@@ -1528,7 +1580,7 @@ export function Board(){
               <div className="tv-participant-list">
                 {p.filter((player:any)=>player.team_idx===team.idx).map((player:any)=>(
                   <div className="tv-participant" key={player.id+"-"+player.team_idx}>
-                    <span className={"tv-participant-dot"+(player.connected?" online":"")}></span>
+                    {player.avatar_url?<img className="tv-participant-photo" src={player.avatar_url} alt={"Foto de "+player.name}/>:<span className={"tv-participant-dot"+(player.connected?" online":"")}></span>}
                     {player.name}
                     {captains.some((x:any)=>x.player_id===player.id)&&" 👑"}
                   </div>
@@ -1617,6 +1669,9 @@ export function Board(){
           {tvScreen==="game"&&["play","steal"].includes(g.phase)&&(
             <section className="tv-duel-winner">
               <h2>{g.phase==="steal"?"🚨 TURNO DE ROBO":"🎯 JUGADOR EN TURNO"}</h2>
+              {p.find((x:any)=>x.id===g.current_player)?.avatar_url
+                ?<img className="tv-turn-avatar" src={p.find((x:any)=>x.id===g.current_player)?.avatar_url} alt={"Foto de "+p.find((x:any)=>x.id===g.current_player)?.name}/>
+                :<div className="tv-turn-avatar-placeholder">🍍</div>}
               <div className="duel-name">{p.find((x:any)=>x.id===g.current_player)?.name||"—"}</div>
               {g.turn_started_at&&g.phase==="play"&&(()=>{
                 const remaining=Math.max(0,(g.round_seconds||25)-Math.floor((clock-new Date(g.turn_started_at).getTime())/1000));

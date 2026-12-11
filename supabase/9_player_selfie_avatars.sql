@@ -1,5 +1,4 @@
--- 100 Piñas Dijeron · Selfies de participantes
--- Crea almacenamiento público de imágenes y vincula la foto al jugador.
+
 begin;
 
 alter table public.players

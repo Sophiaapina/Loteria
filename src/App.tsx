@@ -3,6 +3,7 @@ import {QRCodeSVG} from "qrcode.react";
 import {sb,useGame} from "./supa";
 import FinalShow from "./FinalShow";
 import {createGameAudio} from "./audio";
+const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);image.onload=()=>{const size=512,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;const ctx=canvas.getContext("2d");if(!ctx){URL.revokeObjectURL(url);reject(new Error("No se pudo procesar la foto"));return;}const side=Math.min(image.naturalWidth,image.naturalHeight);ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);URL.revokeObjectURL(url);canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("No se pudo preparar la foto")),"image/jpeg",.84);};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("No se pudo abrir la imagen"));};image.src=url;});
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
 const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{
@@ -473,6 +474,7 @@ export function Admin(){
 export function Play({uid}:{uid:string}){
   const [c,setC]=useState(qc());
   const [n,setN]=useState("");
+
   const [uploadingSelfie,setUploadingSelfie]=useState(false);
   const [k,setK]=useState(c);
   const {g,t=[],p=[],c:captains=[],v:votes=[]}=useGame(c);
@@ -482,10 +484,19 @@ export function Play({uid}:{uid:string}){
   const myTeamCaptain=captains.find((x:any)=>x.team_idx===me?.team_idx);
   const [phoneSound,setPhoneSound]=useState(false);
   const [noiseFeedback,setNoiseFeedback]=useState(false);
+  const [reactionFeedback,setReactionFeedback]=useState("");
   const phoneAudio=useRef<ReturnType<typeof createGameAudio>|null>(null);
   const previousPhonePhase=useRef<string|null>(null);
 
   const phoneTone=(kind:string)=>phoneAudio.current?.play(kind);
+  const sendReaction=async(reaction:string)=>{
+    if(!g?.id)return;
+    const {data,error}=await sb.rpc("send_reaction",{g:g.id,reaction});
+    if(error){alert("No se pudo enviar la reacción: "+error.message);return;}
+    if(data!==true){alert("Las reacciones están disponibles cuando la partida está en curso y ya entraste como jugador.");return;}
+    setReactionFeedback(reaction);
+    window.setTimeout(()=>setReactionFeedback(current=>current===reaction?"":current),700);
+  };
 
   const enablePhoneSound=async()=>{
     try{
@@ -536,9 +547,30 @@ export function Play({uid}:{uid:string}){
 
   const join=async()=>{
     if(!k.trim()||!n.trim()) return alert("Escribe el código y tu nombre");
-    const {error}=await sb.rpc("join_game",{p_code:k.trim(),p_name:n.trim()});
-    if(error) return alert(error.message);
-    setC(k.trim());
+    if(selfieFile&&selfieFile.size>8*1024*1024)return alert("La foto debe pesar menos de 8 MB.");
+    if(selfieFile&&!selfieFile.type.startsWith("image/"))return alert("Selecciona una imagen válida.");
+    setUploadingSelfie(true);
+    let joined=false;
+    try{
+      const {data:game,error:gameError}=await sb.from("games").select("id").eq("code",k.trim()).maybeSingle();
+      if(gameError)throw gameError;
+      if(!game)return alert("No encontramos esa sala. Revisa el código.");
+      const {error}=await sb.rpc("join_game",{p_code:k.trim(),p_name:n.trim()});
+      if(error)throw error;
+      joined=true;
+      setC(k.trim());
+      if(selfieFile){
+        const photo=await resizeSelfie(selfieFile);
+        const path=`${uid}/${game.id}/avatar.jpg`;
+        const {error:uploadError}=await sb.storage.from("player-avatars").upload(path,photo,{upsert:true,contentType:"image/jpeg",cacheControl:"3600"});
+        if(uploadError)throw uploadError;
+        const {data}=sb.storage.from("player-avatars").getPublicUrl(path);
+        const {error:saveError}=await sb.rpc("set_player_avatar",{g:game.id,p_url:data.publicUrl+"?v="+Date.now()});
+        if(saveError)throw saveError;
+      }
+    }catch(error:any){
+      alert((joined?"Entraste a la partida, pero no se pudo guardar tu foto: ":"No se pudo completar tu entrada: ")+(error?.message||"inténtalo de nuevo"));
+    }finally{setUploadingSelfie(false);}
   };
 
   useEffect(()=>{
@@ -585,7 +617,10 @@ export function Play({uid}:{uid:string}){
       tapsPending.current.n+=1;
       tapsPending.current.r+=1;
       if(navigator.vibrate)navigator.vibrate([45,35,85,35,130]);
-      rpc("make_noise",{g:g.id});
+      sb.rpc("make_noise",{g:g.id}).then(({error,data})=>{
+        if(error)alert("No se pudo hacer ruido: "+error.message);
+        else if(data!==true)console.info("La señal de ruido fue ignorada por las reglas de la partida o por el límite de frecuencia.");
+      });
       setNoiseFeedback(true);
       window.setTimeout(()=>setNoiseFeedback(false),480);
       return;
@@ -695,11 +730,6 @@ export function Play({uid}:{uid:string}){
         padding:19px;
       }
       .phone-player small {color:#b9d9ff;font-weight:bold;letter-spacing:2px}
-      .phone-avatar{width:112px;height:112px;object-fit:cover;border-radius:50%;border:4px solid #ffd447;box-shadow:0 5px 18px #0005;background:#fff}
-      .phone-avatar-edit{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding:11px 16px;border-radius:25px;background:#e8508a;color:white;font-weight:900;cursor:pointer}
-      .tv-turn-avatar{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);object-fit:cover;border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a,0 0 40px #ffd44788;margin:8px auto 18px;display:block;background:white}
-      .tv-turn-avatar-placeholder{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a;margin:8px auto 18px;display:grid;place-items:center;font-size:clamp(4rem,8vw,7rem);background:#fff}
-      .tv-participant-photo{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffd447;background:#fff;flex-shrink:0}
       .phone-player h2 {font-size:1.8rem;margin:8px 0;color:#ffd447}
       .phone-team {
         display:inline-block;
@@ -831,15 +861,22 @@ export function Play({uid}:{uid:string}){
               onKeyDown={e=>{if(e.key==="Enter")join()}}
             />
 
-            <button className="phone-join" onClick={join}>
-              ¡ENTRAR AL JUEGO! 🍍
+            <label className="phone-label">TU FOTO</label>
+            {selfiePreview&&<img className="join-selfie-preview" src={selfiePreview} alt="Vista previa de tu selfie"/>}
+            <label className="join-selfie-picker">
+              📸 {selfieFile?"Cambiar foto":"Elegir foto de perfil"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0]||null;setSelfieFile(file);setSelfiePreview(file?URL.createObjectURL(file):"");}} style={{display:"none"}}/>
+            </label>
+            <small style={{display:"block",textAlign:"center",marginTop:8,color:"#6b7280"}}>Opcional · recorte automático · máximo 8 MB</small>
+
+            <button className="phone-join" onClick={join} disabled={uploadingSelfie}>
+              {uploadingSelfie?"⏳ PREPARANDO TU ENTRADA…":"¡ENTRAR AL JUEGO! 🍍"}
             </button>
           </section>
         ) : (
           <>
             <section className="phone-player">
               <small>¡BIENVENIDO AL CONCURSO!</small>
-              {me.avatar_url?<img className="phone-avatar" src={me.avatar_url} alt="Tu selfie"/>:<div className="phone-avatar" style={{display:"inline-grid",placeItems:"center",fontSize:52}}>🍍</div>}
               <h2>{me.name}</h2>
               <label className="phone-avatar-edit">
                 {uploadingSelfie?"⏳ Guardando foto…":me.avatar_url?"📸 Cambiar mi selfie":"📸 Subir mi selfie"}
@@ -967,8 +1004,9 @@ export function Play({uid}:{uid:string}){
 
             <section className="phone-reactions" aria-label="Reacciones de la audiencia">
               <small>¡ANIMA EL CONCURSO!</small>
-              <div>{["👏","😂","😱","🔥","📣"].map((reaction:string)=>
-                <button key={reaction} onClick={()=>rpc("send_reaction",{g:g.id,reaction})} aria-label={"Enviar reacción "+reaction}>{reaction}</button>)}</div>
+              <div>{["👏","😂","😱","🔥","📣"].map((reaction:string)=>(
+                <button key={reaction} className={reactionFeedback===reaction?"reaction-sent":""} onClick={()=>sendReaction(reaction)} aria-label={"Enviar reacción "+reaction}>{reaction}</button>))}</div>
+              {reactionFeedback&&<small className="reaction-confirm">¡REACCIÓN ENVIADA! {reactionFeedback}</small>}
             </section>
             <div className="phone-footer">
               🍍 100 PIÑAS DIJERON · ¡MUCHA SUERTE!

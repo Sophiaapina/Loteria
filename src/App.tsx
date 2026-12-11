@@ -326,6 +326,8 @@ export function Admin(){
               if(confirm("¿Finalizar la partida y comenzar el video final?"))rpc("finish_game",{g:g.id});
             }}>🏁 Finalizar partida y comenzar video</button>}
 
+        </section>
+
         <section className="admin-card">
           <div className="admin-row">
             <h2>🔊 Cabina de sonidos</h2>

@@ -3,7 +3,6 @@ import {QRCodeSVG} from "qrcode.react";
 import {sb,useGame} from "./supa";
 import FinalShow from "./FinalShow";
 import {createGameAudio} from "./audio";
-const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);image.onload=()=>{const size=512,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;const ctx=canvas.getContext("2d");if(!ctx){URL.revokeObjectURL(url);reject(new Error("No se pudo procesar la foto"));return;}const side=Math.min(image.naturalWidth,image.naturalHeight);ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);URL.revokeObjectURL(url);canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("No se pudo preparar la foto")),"image/jpeg",.84);};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("No se pudo abrir la imagen"));};image.src=url;});
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
 const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{
@@ -40,6 +39,7 @@ export function Admin(){
   };
 
   const startGame=async()=>{
+    if(!confirm("¿Todos los participantes están listos? Al iniciar se abrirá la votación de capitanes en sus teléfonos."))return;
     const {error:e1}=await sb.rpc("set_round_limit",{g:g.id,n:roundLimit});
     if(e1)return alert(e1.message);
     const {error:e2}=await sb.rpc("start_game",{g:g.id});
@@ -285,25 +285,21 @@ export function Admin(){
           <section style={{padding:16,margin:"14px 0",background:"#102744",border:"1px solid #45617f",borderRadius:14}}>
             <h3 style={{marginTop:0}}>📺 Control de pantallas de TV</h3>
             <p className="muted">Estos botones solo cambian lo que aparece en la pantalla grande. Tu panel de administrador permanece igual.</p>
-            <button className="admin-button" disabled={g.tv_screen==="rules"}
+            <button className="admin-button" disabled={g.status!=="lobby"||g.tv_screen==="rules"}
               onClick={()=>rpc("set_tv_screen",{g:g.id,s:"rules"})}>📖 Mostrar reglas</button>
             <button className="admin-button" disabled={!g.question_id||g.tv_screen==="question"}
               onClick={()=>rpc("set_tv_screen",{g:g.id,s:"question"})}>🎯 Mostrar pregunta</button>
             {["duel","play","steal","round_end","finished"].includes(g.phase)&&
               <button className="admin-button" disabled={g.tv_screen==="game"}
                 onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>🎮 Mostrar juego</button>}
-            {g.phase==="question"&&g.round_no===1&&
-              <button className="admin-button gold" onClick={()=>rpc("open_captain_vote",{g:g.id})}>🗳️ Abrir votación inicial</button>}
-            {g.phase==="question"&&g.round_no>1&&
+             {g.phase==="question"&&g.round_no>1&&
               <button className="admin-button gold" onClick={()=>rpc("start_round_duel",{g:g.id})}>⚔️ Iniciar duelo · capitanes sorteados</button>}
             {g.phase==="captain_vote"&&<>
-              <button className="admin-button" disabled={g.tv_screen==="vote"}
-                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"vote"})}>🗳️ Mostrar votación</button>
-              <button className="admin-button gold" disabled={captains.length<2}
-                onClick={()=>rpc("close_captain_vote",{g:g.id})}>🔒 Cerrar votación y comenzar duelo</button>
+              <button className="admin-button gold" disabled={captains.length<2||g.tv_screen!=="vote"}
+                onClick={()=>rpc("close_captain_vote",{g:g.id})}>🔒 Cerrar votación y revelar capitanes</button>
             </>}
             <p className="muted" style={{marginBottom:0}}>
-              Pantalla actual: <b>{g.tv_screen==="rules"?"Reglas":g.tv_screen==="question"?"Pregunta":g.tv_screen==="vote"?"Votación":"Juego"}</b>
+              Pantalla actual: <b>{{waiting:"Sala de espera",rules:"Reglas",vote:"Votación",captains:"Revelación",question:"Pregunta",game:"Concurso"}[g.tv_screen]||g.tv_screen}</b>
               {g.phase==="captain_vote"&&captains.length<2?" · Esperando que ambos equipos terminen de votar.":""}
             </p>
           </section>
@@ -439,8 +435,8 @@ export function Admin(){
                 <span className="muted">{q.active?"Activa":"Desactivada"}</span>
               </div>
               <div>
-                <button className="admin-button gold" disabled={!q.active||g.status!=="playing"||!["lobby","round_end"].includes(g.phase)}
-                  onClick={()=>rpc("prepare_round",{g:g.id,q:q.id})}>Mostrar pregunta</button>
+                <button className="admin-button gold" disabled={!q.active||g.status!=="playing"||!((g.phase==="captain_vote"&&g.round_no===0&&g.tv_screen==="captains")||g.phase==="round_end"||g.phase==="lobby")}
+                  onClick={()=>rpc("prepare_round",{g:g.id,q:q.id})}>{g.phase==="captain_vote"?"🎯 Mostrar primera pregunta":"Mostrar pregunta"}</button>
                 <button className="admin-button" onClick={()=>editQuestion(q)}>✏️ Editar</button>
                 <button className="admin-button" onClick={()=>toggle(q)}>{q.active?"Desactivar":"Activar"}</button>
                 <button className="admin-button red" onClick={()=>del(q)}>🗑</button>
@@ -948,7 +944,7 @@ export function Play({uid}:{uid:string}){
               </section>
             )}
 
-            {g?.phase==="captain_vote"&&(
+            {g?.phase==="captain_vote"&&g.tv_screen==="vote"&&(
               <section className="phone-card">
                 <h2>🗳️ Elige al capitán de tu equipo</h2>
                 <p>Todos los integrantes de tu equipo deben votar. Solo puedes votar una vez.</p>
@@ -968,6 +964,20 @@ export function Play({uid}:{uid:string}){
                     ))
                 }
                 <p>Votos de tu equipo: {votes.filter((x:any)=>x.team_idx===me?.team_idx).length}/{p.filter((x:any)=>x.team_idx===me?.team_idx).length}</p>
+              </section>
+            )}
+            {g?.phase==="captain_vote"&&g.tv_screen==="captains"&&(
+              <section className="phone-card" style={{textAlign:"center"}}>
+                <h2>👑 ¡Capitanes elegidos!</h2>
+                {captains.slice().sort((a:any,b:any)=>a.team_idx-b.team_idx).map((captain:any)=>{
+                  const player=p.find((x:any)=>x.id===captain.player_id);
+                  return <div key={captain.team_idx} style={{padding:12,margin:"10px 0",background:"#d9f6e5",borderRadius:14}}>
+                    {player?.avatar_url?<img src={player.avatar_url} alt={"Foto de "+player.name} style={{width:92,height:92,objectFit:"cover",borderRadius:"50%",border:"4px solid #e8b84c"}}/>:<div style={{fontSize:48}}>🍍</div>}
+                    <div style={{fontWeight:1000,fontSize:20}}>👑 {player?.name||"Capitán"}</div>
+                    <div>{t[captain.team_idx-1]?.name||"Equipo "+captain.team_idx}</div>
+                  </div>;
+                })}
+                <p>Espera a que el administrador muestre la primera pregunta.</p>
               </section>
             )}
 
@@ -1021,7 +1031,7 @@ export function Play({uid}:{uid:string}){
 
 export function Board(){
   const {g,t=[],p=[],r=[],b,c:captains=[],v:votes=[],e:events=[],tp:taps=[],d:duels=[]}=useGame(qc());
-  const tvScreen=g?.tv_screen||(g?.phase==="captain_vote"?"vote":g?.phase==="lobby"?"rules":"game");
+  const tvScreen=g?.tv_screen||(g?.status==="lobby"?"waiting":g?.phase==="captain_vote"?"vote":"game");
   const [soundOn,setSoundOn]=useState(false);
   const [noiseFlash,setNoiseFlash]=useState(false);
   const [crowdReaction,setCrowdReaction]=useState("");
@@ -1478,6 +1488,17 @@ export function Board(){
       .tv-is-starting .tv-participants{
         display:none;
       }
+      .tv-is-rules .tv-layout,
+      .tv-is-rules .tv-participants,
+      .tv-is-rules .tv-waiting-room,
+      .tv-is-rules .tv-footer{display:none!important}
+      .tv-captain-reveal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px);max-width:1100px;width:100%;margin:20px auto}
+      .tv-captain-card{background:linear-gradient(145deg,#fff6dc,#ffe3a3);color:#174d2b;border:5px solid #f7c928;border-radius:28px;padding:clamp(18px,3vw,34px);box-shadow:0 10px 0 #7a4b18,0 0 35px #f7c92855;animation:duelPop .7s cubic-bezier(.2,1.3,.4,1) both}
+      .tv-captain-card img,.tv-captain-photo-placeholder{width:clamp(130px,20vw,230px);height:clamp(130px,20vw,230px);object-fit:cover;border-radius:50%;border:8px solid #e8508a;box-shadow:0 0 0 5px #f7c928;background:white;display:grid;place-items:center;margin:0 auto 18px}
+      .tv-captain-photo-placeholder{font-size:clamp(4rem,9vw,7rem)}
+      .tv-captain-card h2{font-size:clamp(1.5rem,3.4vw,3rem);margin:8px 0}
+      .tv-captain-card p{font-size:clamp(1rem,2vw,1.5rem);font-weight:900;margin:6px 0}
+      @media(max-width:650px){.tv-captain-reveal{grid-template-columns:1fr}}
       .tv-is-playing .tv-participants,
       .tv-is-playing .tv-qr{
         display:none;
@@ -1605,7 +1626,6 @@ export function Board(){
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}
-    <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")+(tvScreen==="rules"?" tv-is-rules":"")+(noiseFlash?" noise-flash":"")}>
       {crowdReaction&&<div className="tv-crowd-reaction" key={String(g.crowd_pulse)}>{crowdReaction}</div>}
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
@@ -1630,7 +1650,7 @@ export function Board(){
           </button>}
       </header>
 
-      {g.status==="lobby" ? (
+      {g.status==="lobby"&&tvScreen!=="rules" ? (
         <section className="tv-waiting-room">
           <h2>👥 PARTICIPANTES EN SALA</h2>
           <div className="tv-waiting-list">
@@ -1702,18 +1722,11 @@ export function Board(){
       <div className="tv-layout" style={{display:tvScreen==="rules"?"none":undefined,gridTemplateColumns:"minmax(0,1fr)"}}> 
         <main className="tv-main">
           <div className="tv-phase">
-            {tvScreen==="question"?"PREGUNTA":tvScreen==="vote"?"VOTACIÓN DE CAPITANES":PH[g.phase]}
+            {tvScreen==="question"?"PREGUNTA":tvScreen==="vote"?"VOTACIÓN DE CAPITANES":tvScreen==="captains"?"REVELACIÓN DE CAPITANES":PH[g.phase]}
             {g.active_team&&` · ${t[g.active_team-1]?.name||""}`}
             {g.phase==="finished"&&(g.winner_team?` 🎉 ¡GANÓ ${t[g.winner_team-1]?.name||""}!`:" 🤝 ¡EMPATE!")}
           </div>
 
-          <div className="tv-question">
-            {!g.question_text&&g.phase==="captain_vote"
-              ?"¡ELIGE A TU CAPITÁN!"
-              :g.phase==="lobby"
-                ?"¡PREPÁRENSE PARA JUGAR!"
-                :g.question_text||"¡EL CONCURSO ESTÁ POR COMENZAR!"}
-          </div>
 
           {tvScreen==="vote"&&g.phase==="captain_vote"&&(
             <section className="tv-duel-winner">
@@ -1727,6 +1740,24 @@ export function Board(){
                   :`${count} de ${total} votos`}
                 </p>;
               })}
+            </section>
+          )}
+
+          {tvScreen==="captains"&&g.phase==="captain_vote"&&(
+            <section style={{width:"100%"}}>
+              <h2 className="tv-title" style={{fontSize:"clamp(2rem,5vw,4rem)"}}>👑 ¡ESTOS SON SUS CAPITANES!</h2>
+              <div className="tv-captain-reveal">
+                {captains.slice().sort((a:any,b:any)=>a.team_idx-b.team_idx).map((captain:any)=>{
+                  const player=p.find((x:any)=>x.id===captain.player_id);
+                  return <article className="tv-captain-card" key={captain.team_idx}>
+                    {player?.avatar_url?<img src={player.avatar_url} alt={"Foto de "+player.name}/>:<div className="tv-captain-photo-placeholder">🍍</div>}
+                    <p>CAPITÁN DEL {t[captain.team_idx-1]?.name||"EQUIPO "+captain.team_idx}</p>
+                    <h2>{player?.name||"Capitán"}</h2>
+                    <p>👑 {captain.vote_count} votos {captain.tie_broken?"· desempate":""}</p>
+                  </article>;
+                })}
+              </div>
+              <p className="tv-subtitle">¡LA PRIMERA PREGUNTA ESTÁ POR COMENZAR!</p>
             </section>
           )}
 

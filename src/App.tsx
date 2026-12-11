@@ -2,6 +2,7 @@ import {useEffect,useState,useRef} from "react";
 import {QRCodeSVG} from "qrcode.react";
 import {sb,useGame} from "./supa";
 import FinalShow from "./FinalShow";
+import {createGameAudio} from "./audio";
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
 const PH:any={lobby:"Sala de espera",question:"Pregunta en pantalla",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
@@ -16,6 +17,11 @@ export function Admin(){
   const [editingQ,setEditingQ]=useState<any>(null);
   const [questionSearch,setQuestionSearch]=useState("");
   const [roundLimit,setRoundLimit]=useState(5);
+
+  const sendShowSound=async(kind:string)=>{
+    const {error}=await sb.rpc("broadcast_sound",{g:g.id,k:kind});
+    if(error)alert(error.message);
+  };
 
   const startGame=async()=>{
     const {error:e1}=await sb.rpc("set_round_limit",{g:g.id,n:roundLimit});
@@ -319,6 +325,21 @@ export function Admin(){
             <button className="admin-button red" style={{marginTop:10}} onClick={()=>{
               if(confirm("¿Finalizar la partida y comenzar el video final?"))rpc("finish_game",{g:g.id});
             }}>🏁 Finalizar partida y comenzar video</button>}
+
+        <section className="admin-card">
+          <div className="admin-row">
+            <h2>🔊 Cabina de sonidos</h2>
+            <span className="pill">CONTROL DE TV</span>
+          </div>
+          <p className="muted">Estos efectos se reproducen en la pantalla grande. Activa primero el sonido desde la TV.</p>
+          <div className="admin-grid">
+            {[
+              ["applause","👏 Aplausos"],["fanfare","🎺 Fanfarrias"],["suspense","😬 Suspenso"],
+              ["drum","🥁 Redoble"],["captainIntro","👑 Entrada de capitanes"],["duelIntro","⚔️ Inicio del duelo"],
+              ["answer","✨ Respuesta correcta"],["strike","❌ Error / X"],["steal","🚨 Robo de puntos"],
+              ["roundEnd","🏁 Fin de ronda"],["laugh","😂 Risas"],["victory","🏆 Victoria"]
+            ].map(([kind,label])=><button key={kind} className="admin-button" onClick={()=>sendShowSound(kind)}>{label}</button>)}
+          </div>
         </section>
 
         <h2>🏆 Equipos y puntuaciones</h2>
@@ -443,35 +464,17 @@ export function Play({uid}:{uid:string}){
   const myTeamCaptain=captains.find((x:any)=>x.team_idx===me?.team_idx);
   const [phoneSound,setPhoneSound]=useState(false);
   const [noiseFeedback,setNoiseFeedback]=useState(false);
-  const phoneAudio=useRef<AudioContext|null>(null);
+  const phoneAudio=useRef<ReturnType<typeof createGameAudio>|null>(null);
   const previousPhonePhase=useRef<string|null>(null);
 
-  const phoneTone=(kind:string)=>{
-    const ctx=phoneAudio.current;
-    if(!ctx||ctx.state!=="running")return;
-    const notes=kind==="steal"?[440,554,440,659]:[880,1100];
-    notes.forEach((freq,i)=>{
-      const osc=ctx.createOscillator();
-      const gain=ctx.createGain();
-      const at=ctx.currentTime+i*.14;
-      osc.type="triangle";
-      osc.frequency.setValueAtTime(freq,at);
-      gain.gain.setValueAtTime(.001,at);
-      gain.gain.exponentialRampToValueAtTime(.14,at+.02);
-      gain.gain.exponentialRampToValueAtTime(.001,at+.18);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(at);
-      osc.stop(at+.2);
-    });
-  };
+  const phoneTone=(kind:string)=>phoneAudio.current?.play(kind);
 
   const enablePhoneSound=async()=>{
     try{
-      if(!phoneAudio.current)phoneAudio.current=new AudioContext();
-      await phoneAudio.current.resume();
+      if(!phoneAudio.current)phoneAudio.current=createGameAudio();
+      await phoneAudio.current.enable();
       setPhoneSound(true);
-      phoneTone("buzz");
+      phoneTone("start");
     }catch{
       alert("No se pudo activar el sonido en este navegador.");
     }
@@ -538,6 +541,7 @@ export function Play({uid}:{uid:string}){
   const pressBuzzer=()=>{
     if(!g||!me)return;
     if(isRivalTurn){
+      phoneTone("noise");
       tapsPending.current.n+=1;
       tapsPending.current.r+=1;
       if(navigator.vibrate)navigator.vibrate([45,35,85,35,130]);
@@ -547,6 +551,7 @@ export function Play({uid}:{uid:string}){
       return;
     }
     if(g.status==="playing"){
+      if(on)phoneTone("buzz");
       tapsPending.current.n+=1;
       if(navigator.vibrate)navigator.vibrate(on?30:10);
     }
@@ -938,50 +943,27 @@ export function Board(){
     const timer=setInterval(()=>setClock(Date.now()),250);
     return ()=>clearInterval(timer);
   },[]);
-  const audioRef=useRef<AudioContext|null>(null);
+  const audioRef=useRef<ReturnType<typeof createGameAudio>|null>(null);
   const previousRef=useRef<any>(null);
+  const soundPulseRef=useRef<number|null>(null);
+  const timerSoundRef=useRef<{turn:string|null;second:number|null}>({turn:null,second:null});
+  const [soundVolume,setSoundVolume]=useState(.72);
 
   const playerUrl=g
     ?`${location.origin}${import.meta.env.BASE_URL}play?c=${g.code}`
     :"";
 
-  const playPattern=(kind:string)=>{
-    const ctx=audioRef.current;
-    if(!ctx||ctx.state!=="running")return;
+  const playPattern=(kind:string)=>audioRef.current?.play(kind);
 
-    const patterns:any={
-      start:[[523,0,.15],[659,.16,.15],[784,.32,.3]],
-      buzz:[[880,0,.12],[1100,.13,.22]],
-      answer:[[523,0,.12],[659,.12,.12],[784,.24,.25]],
-      strike:[[220,0,.25],[165,.28,.35]],
-      steal:[[440,0,.15],[554,.16,.15],[440,.32,.15],[659,.48,.3]],
-      victory:[[523,0,.2],[659,.2,.2],[784,.4,.2],[1046,.6,.5]],
-      drum:Array.from({length:14},(_,i)=>[110+i*6,i*.12,.1]),
-      noise:[[180,0,.08],[280,.08,.08],[420,.16,.08],[560,.24,.16],[320,.42,.08],[480,.5,.14]],
-      fanfare:[[523,0,.14],[523,.16,.14],[523,.32,.14],[698,.5,.45],[587,.98,.14],[698,1.14,.14],[880,1.3,.6]]
-    };
-
-    (patterns[kind]||[]).forEach(([freq,start,duration]:number[])=>{
-      const oscillator=ctx.createOscillator();
-      const gain=ctx.createGain();
-      oscillator.type="triangle";
-      oscillator.frequency.setValueAtTime(freq,ctx.currentTime+start);
-      gain.gain.setValueAtTime(.0001,ctx.currentTime+start);
-      gain.gain.exponentialRampToValueAtTime(.16,ctx.currentTime+start+.02);
-      gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+start+duration);
-      oscillator.connect(gain);
-      gain.connect(ctx.destination);
-      oscillator.start(ctx.currentTime+start);
-      oscillator.stop(ctx.currentTime+start+duration+.02);
-    });
-  };
+  useEffect(()=>{
+    audioRef.current?.setVolume(soundVolume);
+  },[soundVolume]);
 
   const enableSound=async()=>{
     try{
-      if(!audioRef.current){
-        audioRef.current=new AudioContext();
-      }
-      await audioRef.current.resume();
+      if(!audioRef.current)audioRef.current=createGameAudio();
+      audioRef.current.setVolume(soundVolume);
+      await audioRef.current.enable();
       setSoundOn(true);
       playPattern("start");
     }catch(e){
@@ -1022,7 +1004,8 @@ export function Board(){
       buzz:b?.player_id,
       buzzRound:b?.round_no,
       duelOpen:g.duel_open,
-      winner:g.winner_team
+      winner:g.winner_team,
+      player:g.current_player
     };
 
     const previous=previousRef.current;
@@ -1054,13 +1037,12 @@ export function Board(){
       }
 
       if(current.phase!==previous.phase){
-        if(current.phase==="steal"){
-          playPattern("steal");
-        }
-
-        if(current.phase==="finished"){
-          playPattern("victory");
-        }
+        if(current.phase==="captain_vote")playPattern("captainIntro");
+        if(current.phase==="duel")playPattern("duelIntro");
+        if(current.phase==="steal")playPattern("steal");
+        if(current.phase==="round_end")playPattern("roundEnd");
+        if(current.phase==="finished")playPattern("victory");
+        if(current.phase==="play"&&previous.phase==="duel")playPattern("start");
       }
     }
 
@@ -1074,8 +1056,34 @@ export function Board(){
     r.length,
     b?.player_id,
     b?.round_no,
+    g?.current_player,
     soundOn
   ]);
+
+  useEffect(()=>{
+    const pulse=Number(g?.sound_pulse||0);
+    if(soundPulseRef.current===null){soundPulseRef.current=pulse;return;}
+    if(pulse===soundPulseRef.current)return;
+    soundPulseRef.current=pulse;
+    if(soundOn)playPattern(String(g?.sound_kind||"start"));
+  },[g?.sound_pulse,g?.sound_kind,soundOn]);
+
+  useEffect(()=>{
+    if(!g?.turn_started_at||g.phase!=="play") {
+      timerSoundRef.current={turn:null,second:null};
+      return;
+    }
+    const turn=String(g.current_player||g.turn_started_at);
+    const remaining=Math.max(0,(g.round_seconds||25)-Math.floor((clock-new Date(g.turn_started_at).getTime())/1000));
+    if(timerSoundRef.current.turn!==turn)timerSoundRef.current={turn,second:null};
+    if(remaining<=5&&remaining>0&&remaining!==timerSoundRef.current.second){
+      timerSoundRef.current.second=remaining;
+      if(soundOn)playPattern("timer");
+    }else if(remaining===0&&timerSoundRef.current.second!==0){
+      timerSoundRef.current.second=0;
+      if(soundOn)playPattern("timeup");
+    }
+  },[clock,g?.turn_started_at,g?.current_player,g?.phase,g?.round_seconds,soundOn]);
 
   const [showFinal,setShowFinal]=useState(false);
   const finalStarted=useRef(false);
@@ -1471,6 +1479,11 @@ export function Board(){
         >
           {soundOn?"🔊 SONIDO ACTIVADO":"🔇 ACTIVAR SONIDO"}
         </button>
+        <label style={{display:"inline-flex",alignItems:"center",gap:8,marginLeft:10,fontWeight:800}}>
+          🔉 <input aria-label="Volumen de TV" type="range" min="0" max="1" step=".05"
+            value={soundVolume} onChange={e=>setSoundVolume(Number(e.target.value))}
+            style={{width:110,accentColor:"#e8508a"}}/>
+        </label>
         {g.phase==="finished"&&
           <button className="tv-sound enabled" style={{marginLeft:8}} onClick={()=>setShowFinal(true)}>
             🎬 VER VIDEO FINAL

@@ -13,6 +13,8 @@ export function Admin(){
   const [qs,setQs]=useState<any[]>([]);
   const [ans,setAns]=useState<any[]>([]);
   const [f,setF]=useState({text:"",cat:"General",ans:""});
+  const [editingQ,setEditingQ]=useState<any>(null);
+  const [questionSearch,setQuestionSearch]=useState("");
   const [roundLimit,setRoundLimit]=useState(5);
 
   const startGame=async()=>{
@@ -44,31 +46,66 @@ export function Admin(){
 
   const save=async()=>{
     const lines=f.ans.split("\n").map(l=>l.split("|"))
-      .filter(l=>l[0]?.trim()&&Number(l[1])>=0)
+      .filter(l=>l[0]?.trim()&&Number.isFinite(Number(l[1]))&&Number(l[1])>=0)
       .sort((a,b)=>+b[1]-+a[1]);
-
     if(!f.text.trim()||!lines.length)
       return alert("Escribe la pregunta y respuestas con formato: respuesta|puntos");
-
-    const {data,error}=await sb.from("questions")
-      .insert({text:f.text,category:f.cat}).select().single();
-
+    const {error}=await sb.rpc("save_question",{
+      p_question_id:editingQ?.id||null,p_text:f.text.trim(),
+      p_category:f.cat.trim()||"General",
+      p_answers:lines.map(l=>({text:l[0].trim(),points:Number(l[1])}))
+    });
     if(error)return alert(error.message);
+    setF({text:"",cat:"General",ans:""});setEditingQ(null);
+    await loadQs();alert(editingQ?"¡Pregunta actualizada!":"¡Pregunta guardada!");
+  };
 
-    const {error:answerError}=await sb.from("answers").insert(
-      lines.map((l,i)=>({
-        question_id:data.id,
-        text:l[0].trim(),
-        points:+l[1],
-        rank:i+1
-      }))
-    );
+  const editQuestion=async(q:any)=>{
+    const {data,error}=await sb.from("answers").select("*").eq("question_id",q.id).order("rank");
+    if(error)return alert(error.message);
+    setEditingQ(q);
+    setF({text:q.text,cat:q.category||"General",ans:(data||[]).map((a:any)=>a.text+"|"+a.points).join("\n")});
+    document.getElementById("question-editor")?.scrollIntoView({behavior:"smooth"});
+  };
 
-    if(answerError)return alert(answerError.message);
+  const exportQuestions=async()=>{
+    const {data,error}=await sb.from("questions").select("id,text,category,active,answers(*)").order("category");
+    if(error)return alert(error.message);
+    const rows=["question,category,answer,points,active"];
+    (data||[]).forEach((q:any)=>(q.answers||[]).sort((a:any,b:any)=>a.rank-b.rank).forEach((a:any)=>{
+      const cell=(v:any)=>'"'+String(v??"").replace(/"/g,'""')+'"';
+      rows.push([q.text,q.category,a.text,a.points,q.active].map(cell).join(","));
+    }));
+    const blob=new Blob(["\\ufeff"+rows.join("\\r\\n")],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");
+    a.href=url;a.download="100-pinas-preguntas.csv";a.click();URL.revokeObjectURL(url);
+  };
 
-    setF({...f,text:"",ans:""});
-    loadQs();
-    alert("¡Pregunta guardada!");
+  const importQuestions=(event:any)=>{
+    const file=event.target.files?.[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onload=async()=>{
+      const lines=String(reader.result||"").split(/\\r?\\n/).filter(Boolean);
+      const parse=(line:string)=>{const out:string[]=[];let value="",quoted=false;
+        for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'&&line[i+1]==='"'){value+='"';i++;}
+          else if(ch==='"')quoted=!quoted;else if(ch===","&&!quoted){out.push(value);value="";}else value+=ch;}
+        out.push(value);return out;};
+      const grouped=new Map<string,any>();
+      lines.slice(1).map(parse).forEach(row=>{const [question,category,answer,points]=row;
+        if(!question||!answer||!Number.isFinite(Number(points)))return;
+        const key=question+"\\u0000"+(category||"General");
+        if(!grouped.has(key))grouped.set(key,{question,category:category||"General",answers:[]});
+        grouped.get(key).answers.push({text:answer,points:Number(points)});
+      });
+      let saved=0;
+      for(const item of grouped.values()){
+        const {error}=await sb.rpc("save_question",{p_question_id:null,p_text:item.question,p_category:item.category,p_answers:item.answers});
+        if(error){alert("Se importaron "+saved+" preguntas. Error: "+error.message);await loadQs();return;}
+        saved++;
+      }
+      await loadQs();alert("Importación terminada: "+saved+" preguntas.");event.target.value="";
+    };
+    reader.readAsText(file,"UTF-8");
   };
 
   const toggle=async(q:any)=>{
@@ -268,6 +305,13 @@ export function Admin(){
             )}
           </div>}
           {b&&<p>🔔 Último timbre: <b>{who(b.player_id)||"Jugador"}</b></p>}
+          {["lobby","round_end","question"].includes(g.phase)&&g.status==="playing"&&(
+            <div style={{margin:"12px 0",padding:14,borderRadius:12,background:"#102744"}}>
+              <b>⭐ Multiplicador de la ronda</b><p className="muted">Se aplica al cerrar la ronda.</p>
+              {[1,2,3].map((m:number)=><button key={m} className={"admin-button "+((g.round_multiplier||1)===m?"gold":"")}
+                onClick={()=>rpc("set_round_multiplier",{g:g.id,m})}>{m}× {m===1?"Normal":m===2?"Doble":"Triple"}</button>)}
+            </div>
+          )}
           <button className="admin-button gold" onClick={()=>rpc("set_status",{g:g.id,s:g.status==="paused"?"playing":"paused"})}>
             {g.status==="paused"?"▶ Reanudar partida":"⏸ Pausar partida"}
           </button>
@@ -338,7 +382,17 @@ export function Admin(){
         <section className="admin-card">
           <h2>📚 Banco de preguntas</h2>
           <p className="muted">{qs.length} preguntas registradas</p>
-          {qs.map(q=>
+          <div className="admin-row" style={{marginBottom:12}}>
+            <input placeholder="🔎 Buscar por pregunta o categoría" value={questionSearch}
+              onChange={e=>setQuestionSearch(e.target.value)} style={{maxWidth:520}}/>
+            <div>
+              <button className="admin-button" onClick={exportQuestions}>⬇ Exportar CSV</button>
+              <label className="admin-button" style={{display:"inline-block",cursor:"pointer"}}>
+                ⬆ Importar CSV<input type="file" accept=".csv,text/csv" onChange={importQuestions} style={{display:"none"}}/>
+              </label>
+            </div>
+          </div>
+          {qs.filter((q:any)=>(q.text+" "+q.category).toLowerCase().includes(questionSearch.toLowerCase())).map(q=>
             <div className="question-line" key={q.id}>
               <div style={{flex:"1 1 200px"}}>
                 <span className="pill">{q.category}</span>
@@ -348,6 +402,7 @@ export function Admin(){
               <div>
                 <button className="admin-button gold" disabled={!q.active||g.status!=="playing"||!["lobby","round_end"].includes(g.phase)}
                   onClick={()=>rpc("prepare_round",{g:g.id,q:q.id})}>Mostrar pregunta</button>
+                <button className="admin-button" onClick={()=>editQuestion(q)}>✏️ Editar</button>
                 <button className="admin-button" onClick={()=>toggle(q)}>{q.active?"Desactivar":"Activar"}</button>
                 <button className="admin-button red" onClick={()=>del(q)}>🗑</button>
               </div>
@@ -357,8 +412,8 @@ export function Admin(){
       </>
       }
 
-      <section className="admin-card">
-        <h2>➕ Crear nueva pregunta</h2>
+      <section className="admin-card" id="question-editor">
+        <h2>{editingQ?"✏️ Editar pregunta":"➕ Crear nueva pregunta"}</h2>
         <label>Pregunta</label>
         <input placeholder="Ej. ¿Cuál es la comida favorita de México?" value={f.text}
           onChange={e=>setF({...f,text:e.target.value})}/>
@@ -369,7 +424,8 @@ export function Admin(){
         <textarea rows={7} placeholder={"Una respuesta por línea: respuesta|puntos\nTacos|42\nPizza|25\nHamburguesa|18"}
           value={f.ans} onChange={e=>setF({...f,ans:e.target.value})}/>
         <p className="muted">Las respuestas se ordenan automáticamente de mayor a menor puntuación.</p>
-        <button className="admin-button gold" onClick={save}>💾 Guardar pregunta</button>
+        <button className="admin-button gold" onClick={save}>💾 {editingQ?"Guardar cambios":"Guardar pregunta"}</button>
+        {editingQ&&<button className="admin-button" onClick={()=>{setEditingQ(null);setF({text:"",cat:"General",ans:""});}}>Cancelar edición</button>}
       </section>
     </div>
   </div>;
@@ -853,6 +909,11 @@ export function Play({uid}:{uid:string}){
                 "ESPERA…"}
             </button>
 
+            <section className="phone-reactions" aria-label="Reacciones de la audiencia">
+              <small>¡ANIMA EL CONCURSO!</small>
+              <div>{["👏","😂","😱","🔥","📣"].map((reaction:string)=>
+                <button key={reaction} onClick={()=>rpc("send_reaction",{g:g.id,reaction})} aria-label={"Enviar reacción "+reaction}>{reaction}</button>)}</div>
+            </section>
             <div className="phone-footer">
               🍍 100 PIÑAS DIJERON · ¡MUCHA SUERTE!
             </div>
@@ -869,6 +930,8 @@ export function Board(){
   const tvScreen=g?.tv_screen||(g?.phase==="captain_vote"?"vote":g?.phase==="lobby"?"rules":"game");
   const [soundOn,setSoundOn]=useState(false);
   const [noiseFlash,setNoiseFlash]=useState(false);
+  const [crowdReaction,setCrowdReaction]=useState("");
+  const crowdRef=useRef<number|null>(null);
   const noiseRef=useRef<number|null>(null);
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{
@@ -925,6 +988,17 @@ export function Board(){
       alert("No se pudo activar el sonido en este navegador.");
     }
   };
+
+  useEffect(()=>{
+    const pulse=Number(g?.crowd_pulse||0);
+    if(crowdRef.current===null){crowdRef.current=pulse;return;}
+    if(pulse===crowdRef.current)return;
+    crowdRef.current=pulse;
+    setCrowdReaction(g?.crowd_kind||"👏");
+    if(soundOn)playPattern("noise");
+    const timer=window.setTimeout(()=>setCrowdReaction(""),900);
+    return ()=>window.clearTimeout(timer);
+  },[g?.crowd_pulse,g?.crowd_kind,soundOn]);
 
   useEffect(()=>{
     const pulse=Number(g?.noise_pulse||0);
@@ -1387,6 +1461,7 @@ export function Board(){
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}
     <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")+(noiseFlash?" noise-flash":"")}>
+      {crowdReaction&&<div className="tv-crowd-reaction" key={String(g.crowd_pulse)}>{crowdReaction}</div>}
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>
         <div className="tv-subtitle">¡EL GRAN CONCURSO!</div>
@@ -1577,9 +1652,9 @@ export function Board(){
             ))}
 
             <div className="tv-team">
-              <div className="tv-team-name">⭐ RONDA</div>
+              <div className="tv-team-name">⭐ RONDA · {g.round_multiplier||1}×</div>
               <div className="tv-score">{g.round_points}</div>
-              <div>PUNTOS</div>
+              <div>PUNTOS BASE</div>
             </div>
           </div>
         </main>

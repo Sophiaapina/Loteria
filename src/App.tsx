@@ -3,7 +3,6 @@ import {QRCodeSVG} from "qrcode.react";
 import {sb,useGame} from "./supa";
 import FinalShow from "./FinalShow";
 import {createGameAudio} from "./audio";
-const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);image.onload=()=>{const size=512,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;const ctx=canvas.getContext("2d");if(!ctx){URL.revokeObjectURL(url);reject(new Error("No se pudo procesar la foto"));return;}const side=Math.min(image.naturalWidth,image.naturalHeight);ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);URL.revokeObjectURL(url);canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("No se pudo preparar la foto")),"image/jpeg",.84);};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("No se pudo abrir la imagen"));};image.src=url;});
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
 const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{

@@ -1253,6 +1253,7 @@ export function Board(){
       .tv-team-name{font-size:clamp(.8rem,1.25vw,1.15rem);color:#214333}
       .tv-score{font-size:clamp(1.65rem,3vw,2.8rem);color:#174332}
       .tv-footer{color:#f8e9c7;font-size:clamp(.65rem,.9vw,.8rem);letter-spacing:1.5px;opacity:.85}
+      .tv-is-rules .tv-layout{display:none!important}
       .tv-is-playing .tv-participants{display:none!important}.tv-is-playing .tv-layout{grid-template-columns:minmax(0,1fr)!important}.tv-is-playing .tv-qr{display:none!important}
       .tv-is-lobby .tv-qr{background:#fff4dc;border:4px solid #e8c45d;box-shadow:0 8px 0 #0a251d,0 0 30px #f5d36d44}
       .tv-is-lobby .tv-qr h3,.tv-is-lobby .tv-code{color:#174332}.tv-is-lobby .tv-qr p{color:#31533e}
@@ -1604,7 +1605,7 @@ export function Board(){
 
     {showFinal&&<FinalShow g={g} t={t} p={p} e={events} tp={taps} d={duels}
       play={playPattern} onClose={()=>setShowFinal(false)}/>}
-    <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")+(noiseFlash?" noise-flash":"")}>
+    <div className={"tv-screen "+(g.status==="lobby"?"tv-is-lobby":g.phase==="lobby"?"tv-is-starting":"tv-is-playing")+(tvScreen==="rules"?" tv-is-rules":"")+(noiseFlash?" noise-flash":"")}>
       {crowdReaction&&<div className="tv-crowd-reaction" key={String(g.crowd_pulse)}>{crowdReaction}</div>}
       <header>
         <h1 className="tv-title">🍍 100 PIÑAS DIJERON</h1>

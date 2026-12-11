@@ -6,6 +6,21 @@ import {createGameAudio} from "./audio";
 const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);image.onload=()=>{const size=512,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;const ctx=canvas.getContext("2d");if(!ctx){URL.revokeObjectURL(url);reject(new Error("No se pudo procesar la foto"));return;}const side=Math.min(image.naturalWidth,image.naturalHeight);ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);URL.revokeObjectURL(url);canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("No se pudo preparar la foto")),"image/jpeg",.84);};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("No se pudo abrir la imagen"));};image.src=url;});
 const qc=()=>new URLSearchParams(location.search).get("c")||"";
 const rpc=async(f:string,a:any)=>{const {error}=await sb.rpc(f,a);if(error)alert(error.message);};
+const resizeSelfie=(file:File)=>new Promise<Blob>((resolve,reject)=>{
+  const image=new Image(),objectUrl=URL.createObjectURL(file);
+  image.onload=()=>{
+    const size=512,canvas=document.createElement("canvas");
+    canvas.width=size;canvas.height=size;
+    const ctx=canvas.getContext("2d");
+    if(!ctx){URL.revokeObjectURL(objectUrl);reject(new Error("No se pudo procesar la foto"));return;}
+    const side=Math.min(image.naturalWidth,image.naturalHeight);
+    ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);
+    URL.revokeObjectURL(objectUrl);
+    canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("No se pudo preparar la foto")),"image/jpeg",.84);
+  };
+  image.onerror=()=>{URL.revokeObjectURL(objectUrl);reject(new Error("No se pudo abrir la imagen"));};
+  image.src=objectUrl;
+});
 const PH:any={lobby:"Sala de espera",question:"Pregunta en pantalla",captain_vote:"Votación de capitanes",duel:"¡DUELO!",play:"Turno",steal:"¡ROBO DE PUNTOS!",round_end:"Fin de ronda",finished:"¡Fin del juego!"};
 
 
@@ -459,8 +474,7 @@ export function Admin(){
 export function Play({uid}:{uid:string}){
   const [c,setC]=useState(qc());
   const [n,setN]=useState("");
-  const [selfieFile,setSelfieFile]=useState<File|null>(null);
-  const [selfiePreview,setSelfiePreview]=useState("");
+
   const [uploadingSelfie,setUploadingSelfie]=useState(false);
   const [k,setK]=useState(c);
   const {g,t=[],p=[],c:captains=[],v:votes=[]}=useGame(c);
@@ -508,6 +522,28 @@ export function Play({uid}:{uid:string}){
       previousPhonePhase.current=g.phase;
     }
   },[g?.phase,g?.active_team,me?.team_idx,phoneSound]);
+
+  const uploadSelfie=async(event:any)=>{
+    const file=event.target.files?.[0] as File|undefined;
+    event.target.value="";
+    if(!file)return;
+    if(!file.type.startsWith("image/"))return alert("Selecciona una imagen.");
+    if(file.size>8*1024*1024)return alert("La foto debe pesar menos de 8 MB.");
+    if(!me||!g?.id)return alert("Primero entra a la partida.");
+    setUploadingSelfie(true);
+    try{
+      const photo=await resizeSelfie(file);
+      const path=`${uid}/${g.id}/avatar.jpg`;
+      const {error:uploadError}=await sb.storage.from("player-avatars").upload(path,photo,{upsert:true,contentType:"image/jpeg",cacheControl:"3600"});
+      if(uploadError)throw uploadError;
+      const {data}=sb.storage.from("player-avatars").getPublicUrl(path);
+      const photoUrl=data.publicUrl+"?v="+Date.now();
+      const {error:saveError}=await sb.rpc("set_player_avatar",{g:g.id,p_url:photoUrl});
+      if(saveError)throw saveError;
+    }catch(error:any){
+      alert("No se pudo guardar tu selfie: "+(error?.message||"inténtalo de nuevo"));
+    }finally{setUploadingSelfie(false);}
+  };
 
   const join=async()=>{
     if(!k.trim()||!n.trim()) return alert("Escribe el código y tu nombre");
@@ -694,14 +730,6 @@ export function Play({uid}:{uid:string}){
         padding:19px;
       }
       .phone-player small {color:#b9d9ff;font-weight:bold;letter-spacing:2px}
-      .join-selfie-preview{width:104px;height:104px;object-fit:cover;border-radius:50%;border:4px solid #ffd447;display:block;margin:12px auto;background:#fff}
-      .join-selfie-picker{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border:2px dashed #d6a63c;border-radius:14px;background:#fff8e8;color:#80551b;font-weight:900;text-align:center;cursor:pointer}
-      .phone-avatar{width:112px;height:112px;object-fit:cover;border-radius:50%;border:4px solid #ffd447;box-shadow:0 5px 18px #0005;background:#fff}
-      .tv-turn-avatar{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);object-fit:cover;border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a,0 0 40px #ffd44788;margin:8px auto 18px;display:block;background:white}
-      .tv-turn-avatar-placeholder{width:clamp(110px,17vw,190px);height:clamp(110px,17vw,190px);border-radius:50%;border:7px solid #ffd447;box-shadow:0 0 0 8px #e8508a;margin:8px auto 18px;display:grid;place-items:center;font-size:clamp(4rem,8vw,7rem);background:#fff}
-      .tv-participant-photo{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffd447;background:#fff;flex-shrink:0}
-      .phone-reactions button.reaction-sent{transform:scale(1.18);filter:brightness(1.2);box-shadow:0 0 0 3px #ffd447}
-      .reaction-confirm{display:block;color:#ffd447;font-weight:900;margin-top:7px;letter-spacing:1px}
       .phone-player h2 {font-size:1.8rem;margin:8px 0;color:#ffd447}
       .phone-team {
         display:inline-block;
@@ -849,8 +877,12 @@ export function Play({uid}:{uid:string}){
           <>
             <section className="phone-player">
               <small>¡BIENVENIDO AL CONCURSO!</small>
-              {me.avatar_url?<img className="phone-avatar" src={me.avatar_url} alt="Tu foto de perfil"/>:<div className="phone-avatar" style={{display:"inline-grid",placeItems:"center",fontSize:52}}>🍍</div>}
               <h2>{me.name}</h2>
+              <label className="phone-avatar-edit">
+                {uploadingSelfie?"⏳ Guardando foto…":me.avatar_url?"📸 Cambiar mi selfie":"📸 Subir mi selfie"}
+                <input type="file" accept="image/*" capture="user" onChange={uploadSelfie} disabled={uploadingSelfie} style={{display:"none"}}/>
+              </label>
+              <small style={{display:"block",marginTop:8,letterSpacing:0}}>Recorte cuadrado automático · máximo 8 MB</small>
               <div className="phone-team">
                 {team||"Esperando equipo…"}
               </div>

@@ -1,5 +1,4 @@
--- 100 Piñas Dijeron · Selfie seleccionada al entrar a la sala
--- Ejecutar una sola vez en Supabase SQL Editor.
+
 begin;
 
 alter table public.players

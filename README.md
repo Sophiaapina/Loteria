@@ -2,7 +2,7 @@
 
 1. Supabase: activa Authentication → Anonymous sign-ins.
 2. En el SQL Editor ejecuta, en este orden:
-   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql`, `4_premios.sql`, `5_control_pantallas_votacion.sql`, `6_capitanes_aleatorios_final_ruido.sql`, `7_tv_show_2_0.sql` y `8_audio_show_control.sql` (en ese orden).
+   `supabase/1_schema.sql`, `2_reglas.sql`, `3_capitanes_y_rondas.sql`, `4_premios.sql`, `5_control_pantallas_votacion.sql`, `6_capitanes_aleatorios_final_ruido.sql`, `7_tv_show_2_0.sql`, `8_audio_show_control.sql` y `9_player_selfie_avatars.sql` (en ese orden).
 3. `cp .env.example .env` y llena URL y anon key. `npm i && npm run dev`.
 4. Rutas: Admin `/?c=CODIGO` · Jugadores `/play?c=CODIGO` · TV `/board?c=CODIGO`.
 5. Despliegue: GitHub Pages (workflow en `.github/workflows/static.yml`, `base: "/Loteria/"`).
@@ -29,18 +29,3 @@ Después de aplicar las migraciones 1 a 6, ejecuta `supabase/7_tv_show_2_0.sql`,
 - Control de volumen y silencio desde la pantalla de TV.
 - Señales sonoras para las últimas cinco cuentas del turno.
 - Animación de entrada de equipos y revelación de respuestas.
-- La migración 8 es aditiva y no requiere volver a ejecutar las migraciones anteriores.
-
-
-## Corrección · Reacciones y botón de hacer ruido
-- Se separa el límite de frecuencia de las reacciones del límite del botón de hacer ruido, para que no se bloqueen entre sí.
-- El jugador recibe una confirmación visual al enviar una reacción.
-- Los errores de Supabase al enviar reacciones o ruido ahora se muestran para facilitar el diagnóstico.
-- Requiere ejecutar `supabase/10_reactions_noise_fix.sql` después de las migraciones anteriores.
-
-
-## Personalización · Selfie al entrar
-- En el mismo formulario donde escribe el código y su nombre, cada participante puede elegir una foto antes de entrar.
-- La selfie se recorta automáticamente a 512 × 512 y se optimiza para subirla desde el celular.
-- La foto aparece en la sala de espera, junto al nombre en los equipos y en grande cuando esa persona tiene el turno en la TV.
-- La foto es opcional. Requiere ejecutar `supabase/9_player_selfie_avatars.sql` después de la migración 8.

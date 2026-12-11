@@ -230,6 +230,9 @@ export function Admin(){
               onClick={()=>rpc("set_tv_screen",{g:g.id,s:"rules"})}>📖 Mostrar reglas</button>
             <button className="admin-button" disabled={!g.question_id||g.tv_screen==="question"}
               onClick={()=>rpc("set_tv_screen",{g:g.id,s:"question"})}>🎯 Mostrar pregunta</button>
+            {["duel","play","steal","round_end","finished"].includes(g.phase)&&
+              <button className="admin-button" disabled={g.tv_screen==="game"}
+                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"game"})}>🎮 Mostrar juego</button>}
             {g.phase==="question"&&
               <button className="admin-button gold" onClick={()=>rpc("open_captain_vote",{g:g.id})}>🗳️ Abrir votación</button>}
             {g.phase==="captain_vote"&&<>

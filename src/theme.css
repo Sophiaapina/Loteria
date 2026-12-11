@@ -156,64 +156,7 @@ body{font-family:var(--texto)}
   #root *{animation-duration:.01ms !important;animation-iteration-count:1 !important}
 }
 
-
-/* ================= 100 PIÑAS: ESTUDIO CLÁSICO DE TV ================= */
-:root{
-  --verde:#12345b;--verde-osc:#071326;--verde-med:#10294a;--verde-cl:#245b91;
-  --pina:#ffd447;--pina-osc:#c18b29;--rosa:#d83b50;--rosa-osc:#8f2034;
-  --crema:#f4f6fb;--tinta:#101d35;
-  --display:"Arial Black","Trebuchet MS",system-ui,sans-serif;
-  --texto:"Arial",system-ui,sans-serif;
-}
-#root .tv-screen,#root .phone-app,#root .admin{
-  background:
-    radial-gradient(ellipse at 50% -12%,#28588b 0%,#142f54 42%,#081326 100%);
-}
-#root .tv-screen{
-  width:100%;max-width:none;margin:0;overflow-x:hidden;
-  min-height:100vh;min-height:100dvh;
-  padding:clamp(14px,2vw,32px);
-  background:
-    radial-gradient(ellipse at 50% 0%,#315d8d 0%,#142c4d 48%,#060e1d 100%);
-}
-#root .tv-title{font-family:var(--display);letter-spacing:1px;color:#ffd447;
-  text-shadow:0 4px 0 #8f2034,0 0 28px #ffd44788}
-#root .tv-subtitle{letter-spacing:5px;color:#d8e8ff}
-#root .tv-layout{width:100%;min-width:0;grid-template-columns:minmax(0,1fr)!important;gap:clamp(12px,2vw,24px)}
-#root .tv-main{width:100%;min-width:0;max-width:1800px;margin:0 auto}
-#root .tv-qr{display:none!important}
-#root .tv-question{
-  background:linear-gradient(135deg,#174c80,#0c2b50);color:#fff;
-  border:3px solid #ffd447;border-radius:18px;
-  box-shadow:0 8px 0 #050b16,0 0 0 2px #d83b50;
-  font-family:var(--display);letter-spacing:.3px;
-}
-#root .tv-answers{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.4vw,20px)}
-#root .tv-answer{background:linear-gradient(145deg,#1c568b,#10345d);color:#fff;
-  border:2px solid #72b8f4;border-radius:12px;box-shadow:0 5px 0 #050b16;
-  font-family:var(--display);font-size:clamp(1rem,2vw,2rem)}
-#root .tv-answer.hidden{background:linear-gradient(145deg,#173d68,#0a2342);color:#ffd447;border-color:#d83b50}
-#root .tv-points{color:#ffd447}
-#root .tv-scoreboard{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.5vw,18px)}
-#root .tv-team{background:linear-gradient(145deg,#f7f9ff,#dbe8f7);color:#102448;
-  border:3px solid #ffd447;border-bottom:8px solid #d83b50;border-radius:15px}
-#root .tv-team-name{font-family:var(--display);font-size:clamp(.8rem,1.5vw,1.5rem)}
-#root .tv-score{font-family:var(--display);font-size:clamp(1.8rem,4vw,4.2rem);color:#164b80}
-#root .tv-strikes{font-family:var(--display);letter-spacing:10px}
-#root .tv-start-banner,#root .tv-duel-winner{
-  background:linear-gradient(145deg,#f6f8ff,#dce8f7);color:#102448;
-  border:4px solid #ffd447;box-shadow:0 9px 0 #050b16,0 0 0 3px #d83b50;
-}
-#root .tv-start-banner h2,#root .tv-duel-winner h2{color:#174c80}
-#root .tv-start-banner p,#root .tv-duel-winner p{color:#142b4b}
-#root .tv-participant-team,#root .tv-waiting-room{
-  background:linear-gradient(145deg,#173d68,#0a1d37);
-  border:2px solid #72b8f4;border-radius:15px
-}
-#root .tv-participant-team h3{color:#ffd447}
-#root .tv-participant{background:#edf4ff;color:#102448;border:2px solid #ffd447}
-#root .tv-sound{background:#d83b50;border-color:#fff;box-shadow:0 4px 0 #8f2034}
-#root .tv-sound.enabled{background:#245b91;border-color:#ffd447;box-shadow:0 4px 0 #071326}
+/* ================= REACCIONES · PALETA LOTERÍA ================= */
 #root .tv-crowd-reaction{
   position:fixed;z-index:50;left:50%;top:42%;transform:translate(-50%,-50%);
   font-size:clamp(6rem,24vw,18rem);line-height:1;
@@ -226,30 +169,15 @@ body{font-family:var(--texto)}
   100%{opacity:0;transform:translate(-50%,-50%) scale(1) rotate(0)}
 }
 #root .phone-reactions{
-  padding:14px;border:2px solid #ffd447;border-radius:16px;
-  background:linear-gradient(145deg,#173d68,#0a1d37);text-align:center;
+  padding:14px;border:3px solid var(--pina);border-radius:18px;
+  background:linear-gradient(145deg,var(--verde),var(--verde-osc));text-align:center;
+  box-shadow:0 6px 0 #0006,0 0 0 2px var(--rosa);
 }
-#root .phone-reactions small{display:block;color:#ffd447;font-weight:900;letter-spacing:1px;margin-bottom:9px}
+#root .phone-reactions small{display:block;color:var(--pina);font-weight:900;letter-spacing:1px;margin-bottom:9px}
 #root .phone-reactions div{display:flex;justify-content:space-around;gap:8px}
 #root .phone-reactions button{
-  width:52px;height:52px;border:2px solid #ffd447;border-radius:14px;
-  background:#f4f6fb;font-size:1.65rem;cursor:pointer;
-  box-shadow:0 4px 0 #071326;touch-action:manipulation
+  width:52px;height:52px;border:3px solid var(--pina);border-radius:14px;
+  background:var(--crema);font-size:1.65rem;cursor:pointer;
+  box-shadow:0 4px 0 var(--verde-osc);touch-action:manipulation
 }
-#root .phone-reactions button:active{transform:translateY(3px);box-shadow:0 1px 0 #071326}
-#root .admin .admin-card{background:linear-gradient(145deg,#173d68f2,#091a32f5);border-color:#d5a82f}
-#root .admin .admin-button{background:#245b91}
-#root .admin .gold{background:linear-gradient(135deg,#ffe477,#c18b29)}
-#root .admin .red{background:#d83b50}
-#root .fs-root{background:radial-gradient(ellipse at center,#28588b 0%,#142c4d 55%,#060e1d 100%)}
-#root .fs-title,#root .fs-big.gold{color:#ffd447}
-#root .fs-score-card{background:#0d2a4b;border-color:#ffd447}
-#root .fs-score-card.win{background:#174c80;border-color:#ffd447}
-@media(min-width:1500px){
-  #root .tv-is-playing .tv-layout{grid-template-columns:minmax(0,1fr)!important}
-}
-@media(max-width:760px){
-  #root .tv-answers{grid-template-columns:1fr}
-  #root .tv-scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #root .tv-scoreboard .tv-team:last-child{grid-column:1/-1}
-}
+#root .phone-reactions button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--verde-osc)}

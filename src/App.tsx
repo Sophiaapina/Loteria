@@ -1274,6 +1274,10 @@ export function Board(){
       .tv-main{width:100%;gap:clamp(10px,1.5vw,18px);padding:clamp(10px,1.8vw,22px);border:1px solid #f4d47766;border-radius:20px;background:linear-gradient(145deg,#f8edda 0%,#f0dfbd 100%);color:#174332;box-shadow:0 8px 0 #0a251d,0 16px 35px #061c1555}
       .tv-phase{color:#a64d68;font-size:clamp(.9rem,1.5vw,1.35rem);letter-spacing:2px;text-transform:uppercase}
       .tv-question{padding:clamp(14px,2vw,25px);border:3px solid #e4b94e;border-radius:16px;background:linear-gradient(135deg,#1c563e,#123b2d);color:#fff4d9;font-size:clamp(1.2rem,2.5vw,2.4rem);line-height:1.18;box-shadow:0 5px 0 #9b742e}
+      .tv-round-question{width:100%;box-sizing:border-box;padding:clamp(22px,4vw,48px);border:4px solid #e4b94e;border-radius:24px;background:linear-gradient(145deg,#1c563e,#123b2d);color:#fff4d9;text-align:center;box-shadow:0 8px 0 #9b742e,0 18px 42px #071d1670}
+      .tv-round-question .round-kicker{color:#ffdc70;font-size:clamp(1rem,2vw,1.5rem);font-weight:1000;letter-spacing:3px;text-transform:uppercase}
+      .tv-round-question h2{margin:18px 0;font-size:clamp(1.8rem,4.5vw,4rem);line-height:1.15;color:#fff4d9;text-shadow:0 3px #0a2b20}
+      .tv-round-question p{margin:0;color:#ffe08a;font-size:clamp(1rem,2vw,1.5rem);font-weight:900}
       .tv-duel-winner{padding:clamp(14px,2vw,24px);border:3px solid #e6bd55;border-radius:18px;background:linear-gradient(135deg,#fff0bd,#f5d77d);color:#214333;box-shadow:0 6px 0 #b78b37,0 12px 28px #72501e22}
       .tv-duel-winner h2{color:#9d4564}.tv-duel-winner p{color:#214333}.tv-duel-winner .duel-name{color:#174332}
       .tv-answers{gap:clamp(8px,1vw,14px)}
@@ -1758,6 +1762,14 @@ export function Board(){
             {g.phase==="finished"&&(g.winner_team?` 🎉 ¡GANÓ ${t[g.winner_team-1]?.name||""}!`:" 🤝 ¡EMPATE!")}
           </div>
 
+
+          {tvScreen==="question"&&g.question_text&&(
+            <section className="tv-round-question" aria-live="polite">
+              <div className="round-kicker">🍍 RONDA {g.round_no} · ¡NUEVA PREGUNTA!</div>
+              <h2>{g.question_text}</h2>
+              <p>⚔️ CAPITANES, ¡PREPÁRENSE PARA EL DUELO!</p>
+            </section>
+          )}
 
           {tvScreen==="vote"&&g.phase==="captain_vote"&&(
             <section className="tv-duel-winner">

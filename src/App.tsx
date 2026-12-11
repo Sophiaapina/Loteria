@@ -285,7 +285,7 @@ export function Admin(){
           <section style={{padding:16,margin:"14px 0",background:"#102744",border:"1px solid #45617f",borderRadius:14}}>
             <h3 style={{marginTop:0}}>📺 Control de pantallas de TV</h3>
             <p className="muted">Estos botones solo cambian lo que aparece en la pantalla grande. Tu panel de administrador permanece igual.</p>
-            <button className="admin-button" disabled={g.tv_screen==="rules"}
+            <button className="admin-button" disabled={g.status!=="lobby"||g.tv_screen==="rules"}
               onClick={()=>rpc("set_tv_screen",{g:g.id,s:"rules"})}>📖 Mostrar reglas</button>
             <button className="admin-button" disabled={!g.question_id||g.tv_screen==="question"}
               onClick={()=>rpc("set_tv_screen",{g:g.id,s:"question"})}>🎯 Mostrar pregunta</button>
@@ -295,8 +295,6 @@ export function Admin(){
              {g.phase==="question"&&g.round_no>1&&
               <button className="admin-button gold" onClick={()=>rpc("start_round_duel",{g:g.id})}>⚔️ Iniciar duelo · capitanes sorteados</button>}
             {g.phase==="captain_vote"&&<>
-              <button className="admin-button" disabled={g.tv_screen==="vote"}
-                onClick={()=>rpc("set_tv_screen",{g:g.id,s:"vote"})}>🗳️ Mostrar votación</button>
               <button className="admin-button gold" disabled={captains.length<2||g.tv_screen!=="vote"}
                 onClick={()=>rpc("close_captain_vote",{g:g.id})}>🔒 Cerrar votación y revelar capitanes</button>
             </>}

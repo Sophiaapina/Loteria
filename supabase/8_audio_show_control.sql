@@ -16,7 +16,7 @@ begin
   if not public.is_admin(g) then raise exception 'No autorizado'; end if;
   if k not in (
     'start','buzz','answer','strike','steal','victory','drum','noise',
-    'fanfare','timer','timeup','captainIntro','duelIntro','roundEnd',
+    'fanfare','timer','timeup','captainIntro','teamIntro','duelIntro','roundEnd',
     'applause','laugh','suspense'
   ) then raise exception 'Efecto de sonido no permitido'; end if;
 
